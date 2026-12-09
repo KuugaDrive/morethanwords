@@ -1,0 +1,68 @@
+services:
+  # 1. Cache Engine (Token Cache & Data Cache)
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: geocluster_valkey
+    restart: unless-stopped
+    # AOF aktif agar Bearer Token tidak hilang meski container di-restart
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - valkey_data:/data
+    networks:
+      - geocluster_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 2. Backend Server (MAGMA API Proxy + Machine Learning)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: geocluster_backend
+    restart: unless-stopped
+    # Hanya backend yang boleh membaca kredensial API MAGMA
+    env_file:
+      - ./.env
+    environment:
+      - VALKEY_URL=redis://valkey:6379/0
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - backend_data:/app/data
+    depends_on:
+      valkey:
+        condition: service_healthy
+    networks:
+      - geocluster_net
+
+  # 3. Frontend Web App (Peta & Dashboard Kesiapsiagaan)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: geocluster_frontend
+    restart: unless-stopped
+    # Frontend TIDAK menerima .env, hanya alamat API backend lokal kita
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - geocluster_net
+
+volumes:
+  valkey_data:
+  backend_data:
+
+networks:
+  geocluster_net:
+    driver: bridge

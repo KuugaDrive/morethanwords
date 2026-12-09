@@ -1,0 +1,19 @@
+# Rahasia & konfigurasi lokal (WAJIB)
+.env
+.env.*
+!.env.example
+
+# Python & ML
+__pycache__/
+*.py[cod]
+.venv/
+*.sqlite3
+*.db
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+
+# OS & Editor
+.DS_Store
+.vscode/
