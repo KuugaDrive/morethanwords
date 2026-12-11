@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Activity,
+  Calendar,
   Cpu,
   Filter,
   Layers,
@@ -15,7 +16,12 @@ import {
 export default function ClusterOverview({
   nClusters,
   onChangeClusters,
-  onRefresh,
+  startDate,
+  endDate,
+  onChangeStartDate,
+  onChangeEndDate,
+  dateError,
+  onApplyAndRefresh,
   loading,
   model,
   clusterSummary,
@@ -35,24 +41,70 @@ export default function ClusterOverview({
       ? Number(model.silhouette_score)
       : null;
 
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    onApplyAndRefresh();
+  };
+
   return (
     <section aria-label="Kontrol ML dan Ringkasan Klaster" className="space-y-4">
-      {/* Baris Kontrol ML + Transparansi Model */}
+      {/* Baris Kontrol Periode & ML + Transparansi Model */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Kontrol Klaster & Tombol Segarkan Manual */}
-        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3">
+        {/* Kontrol Rentang Tanggal, Jumlah Klaster & Tombol Segarkan Manual */}
+        <form
+          onSubmit={handleSubmit}
+          className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between gap-3"
+        >
           <div>
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Layers className="h-4 w-4 text-slate-700" />
-              <span>Pengaturan Analisis Klaster</span>
+              <span>Filter Periode Gempa &amp; Pengaturan Klaster</span>
             </h2>
             <p className="text-xs text-slate-600 mt-1">
-              Pilih jumlah kelompok kesiapsiagaan lalu segarkan data secara manual
-              kapan saja dibutuhkan.
+              Pilih rentang tanggal (WIB) dan jumlah klaster kesiapsiagaan, lalu
+              klik <strong>Segarkan Data</strong> secara manual.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <label className="flex flex-col gap-1 font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                <span>Tanggal Mulai (WIB)</span>
+              </span>
+              <input
+                type="date"
+                value={startDate}
+                max={endDate || undefined}
+                onChange={(e) => onChangeStartDate(e.target.value)}
+                disabled={loading}
+                className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1 font-medium text-slate-700">
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5 text-slate-500" />
+                <span>Tanggal Akhir (WIB)</span>
+              </span>
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => onChangeEndDate(e.target.value)}
+                disabled={loading}
+                className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+            </label>
+          </div>
+
+          {dateError && (
+            <p className="text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+              {dateError}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
             <label className="flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2">
               <span>Jumlah Klaster:</span>
               <select
@@ -68,8 +120,7 @@ export default function ClusterOverview({
             </label>
 
             <button
-              type="button"
-              onClick={onRefresh}
+              type="submit"
               disabled={loading}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white transition-colors shadow-sm"
             >
@@ -79,17 +130,17 @@ export default function ClusterOverview({
               <span>{loading ? "Memuat..." : "Segarkan Data"}</span>
             </button>
           </div>
-        </div>
+        </form>
 
         {/* Kotak Info Transparan Model ML */}
-        <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Cpu className="h-4 w-4 text-indigo-600" />
               <span>Transparansi Model Machine Learning</span>
             </h2>
             <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
-              Unsupervised Learning · Edukasi Kesiapsiagaan
+              Unsupervised · Gempa &amp; Tsunami
             </span>
           </div>
 
@@ -99,7 +150,7 @@ export default function ClusterOverview({
               <div className="mt-1 font-bold text-slate-900">{algorithmLabel}</div>
               <div className="mt-0.5 text-[11px] text-slate-600">
                 {model?.effective_clusters ?? nClusters} klaster dari{" "}
-                {model?.total_records ?? totalLocations} lokasi
+                {model?.total_records ?? totalLocations} kejadian
               </div>
             </div>
 
@@ -108,12 +159,19 @@ export default function ClusterOverview({
               <ul className="mt-1 space-y-0.5 text-slate-900 font-medium">
                 {featuresUsed.length > 0 ? (
                   featuresUsed.map((feat) => (
-                    <li key={feat} className="truncate" title={formatFeatureLabel(feat)}>
+                    <li
+                      key={feat}
+                      className="truncate"
+                      title={formatFeatureLabel(feat)}
+                    >
                       • {feat}
                     </li>
                   ))
                 ) : (
-                  <li>• event_count_30d</li>
+                  <>
+                    <li>• magnitude</li>
+                    <li>• kedalaman</li>
+                  </>
                 )}
               </ul>
             </div>
@@ -131,6 +189,12 @@ export default function ClusterOverview({
               </div>
             </div>
           </div>
+
+          <p className="mt-3 text-[11px] text-slate-600">
+            Urutan klaster disusun berdasarkan skor bahaya geofisika (magnitudo
+            tinggi &amp; kedalaman dangkal): Klaster 0 terendah hingga Klaster{" "}
+            {Math.max(1, (model?.effective_clusters ?? nClusters) - 1)} tertinggi.
+          </p>
         </div>
       </div>
 
@@ -140,7 +204,7 @@ export default function ClusterOverview({
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
             <Filter className="h-3.5 w-3.5 text-slate-500" />
             <span>
-              Ringkasan Klaster (klik kartu untuk memfilter lokasi pada peta)
+              Ringkasan Klaster Kejadian (klik kartu untuk memfilter titik pada peta)
             </span>
           </div>
 
@@ -151,7 +215,7 @@ export default function ClusterOverview({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-950 bg-white border border-slate-300 rounded-lg px-2.5 py-1 shadow-sm"
             >
               <RotateCcw className="h-3 w-3" />
-              <span>Tampilkan Semua ({totalLocations} lokasi)</span>
+              <span>Tampilkan Semua ({totalLocations} kejadian)</span>
             </button>
           )}
         </div>
@@ -163,7 +227,7 @@ export default function ClusterOverview({
               : "sm:grid-cols-2 lg:grid-cols-4"
           }`}
         >
-          {/* Kartu Semua Lokasi */}
+          {/* Kartu Semua Kejadian */}
           <button
             type="button"
             onClick={() => onSelectClusterFilter(null)}
@@ -199,7 +263,7 @@ export default function ClusterOverview({
                   activeClusterFilter === null ? "text-slate-300" : "text-slate-600"
                 }`}
               >
-                lokasi terpantau
+                kejadian gempa
               </span>
             </div>
             <p
@@ -207,14 +271,14 @@ export default function ClusterOverview({
                 activeClusterFilter === null ? "text-slate-300" : "text-slate-600"
               }`}
             >
-              Tampilkan seluruh gunung api di peta Indonesia.
+              Tampilkan seluruh episenter gempa pada periode terpilih.
             </p>
           </button>
 
           {/* Kartu Tiap Klaster */}
           {clusterSummary.map((cluster) => {
             const isActive = activeClusterFilter === cluster.cluster_id;
-            const count = cluster.volcano_count ?? cluster.count ?? 0;
+            const count = cluster.event_count ?? cluster.count ?? 0;
 
             return (
               <button
@@ -267,7 +331,7 @@ export default function ClusterOverview({
                   <span className="text-2xl font-extrabold text-slate-900">
                     {count}
                   </span>
-                  <span className="text-xs text-slate-600">lokasi</span>
+                  <span className="text-xs text-slate-600">kejadian</span>
                 </div>
 
                 <p className="mt-1 text-xs font-semibold text-slate-800 leading-snug">
@@ -275,8 +339,8 @@ export default function ClusterOverview({
                 </p>
 
                 <p className="mt-1.5 text-[11px] text-slate-600">
-                  Rata-rata: {cluster.avg_event_count_30d} kejadian/30h ·{" "}
-                  {cluster.avg_max_column_height_m} m
+                  Rata-rata: <strong>M {cluster.avg_magnitude ?? "-"} SR</strong> ·
+                  Kedalaman <strong>{cluster.avg_depth_km ?? "-"} km</strong>
                 </p>
               </button>
             );

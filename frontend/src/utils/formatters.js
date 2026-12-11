@@ -1,6 +1,29 @@
 const CHECKLIST_STORAGE_PREFIX = "geocluster_checklist_v1:";
 
 /**
+ * Menghasilkan rentang tanggal default (60 hari terakhir hingga hari ini dalam WIB)
+ * dalam format YYYY-MM-DD untuk <input type="date">.
+ */
+export function getDefaultDateRangeWib(daysBack = 60) {
+  const now = new Date();
+  const wibFormatter = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+
+  const endDateStr = wibFormatter.format(now);
+  const startDateObj = new Date(now.getTime() - daysBack * 24 * 60 * 60 * 1000);
+  const startDateStr = wibFormatter.format(startDateObj);
+
+  return {
+    startDate: startDateStr,
+    endDate: endDateStr,
+  };
+}
+
+/**
  * Format timestamp ISO menjadi string WIB yang mudah dibaca masyarakat.
  */
 export function formatWibTimestamp(isoString) {
@@ -25,6 +48,37 @@ export function formatWibTimestamp(isoString) {
 }
 
 /**
+ * Format waktu kejadian gempa resmi MAGMA (`YYYY-MM-DD HH:MM:SS` + `time_zone`).
+ */
+export function formatEventDatetime(localDatetime, timeZone = "WIB") {
+  if (!localDatetime) return "Tidak tersedia";
+  const tz = timeZone || "WIB";
+  const match = String(localDatetime)
+    .trim()
+    .match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/);
+  if (!match) return `${localDatetime} ${tz}`;
+
+  const [, year, month, day, timePart] = match;
+  const monthNames = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+  const monthIdx = Number(month) - 1;
+  const monthLabel = monthNames[monthIdx] || month;
+  return `${Number(day)} ${monthLabel} ${year}, ${timePart} ${tz}`;
+}
+
+/**
  * Interpretasi singkat Silhouette Score agar mudah dipahami awam.
  */
 export function describeSilhouetteScore(score) {
@@ -43,15 +97,27 @@ export function describeSilhouetteScore(score) {
  */
 export function formatFeatureLabel(featureKey) {
   const labels = {
-    event_count_30d: "Jumlah Kejadian 30 Hari (event_count_30d)",
-    max_column_height_m: "Tinggi Kolom Maksimum meter (max_column_height_m)",
+    magnitude: "Magnitudo Gempa dalam SR (magnitude)",
+    kedalaman: "Kedalaman Hiposenter dalam km (kedalaman)",
   };
   return labels[featureKey] || featureKey;
 }
 
 /**
- * Membaca status centang checklist warga dari localStorage untuk satu lokasi.
- * Menggunakan teks checklist sebagai key agar tetap konsisten saat klaster berubah.
+ * Memastikan URL eksternal hanya menggunakan protokol aman http/https.
+ */
+export function isSafeExternalUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Membaca status centang checklist warga dari localStorage untuk satu lokasi/kejadian.
  */
 export function loadLocationChecklist(locationId) {
   if (!locationId || typeof window === "undefined") return {};
@@ -68,7 +134,7 @@ export function loadLocationChecklist(locationId) {
 }
 
 /**
- * Menyimpan status centang checklist warga ke localStorage per lokasi.
+ * Menyimpan status centang checklist warga ke localStorage per lokasi/kejadian.
  */
 export function saveLocationChecklist(locationId, checklistState) {
   if (!locationId || typeof window === "undefined") return;

@@ -5,11 +5,21 @@ import HeaderCompliance from "./components/HeaderCompliance";
 import ClusterOverview from "./components/ClusterOverview";
 import IndonesiaClusterMap from "./components/IndonesiaClusterMap";
 import LocationDetailPanel from "./components/LocationDetailPanel";
-import VolcanoTable from "./components/VolcanoTable";
-import { formatWibTimestamp } from "./utils/formatters";
+import EarthquakeTable from "./components/EarthquakeTable";
+import {
+  formatWibTimestamp,
+  getDefaultDateRangeWib,
+} from "./utils/formatters";
 
 export default function App() {
+  const initialRange = useMemo(() => getDefaultDateRangeWib(60), []);
+
   const [nClusters, setNClusters] = useState(3);
+  const [draftStartDate, setDraftStartDate] = useState(initialRange.startDate);
+  const [draftEndDate, setDraftEndDate] = useState(initialRange.endDate);
+  const [appliedRange, setAppliedRange] = useState(initialRange);
+  const [dateError, setDateError] = useState("");
+
   const [data, setData] = useState(null);
   const [activeClusterFilter, setActiveClusterFilter] = useState(null);
   const [selectedLocationId, setSelectedLocationId] = useState(null);
@@ -17,32 +27,47 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadData = useCallback(async (clustersCount, signal) => {
-    setLoading(true);
-    setError("");
-    try {
-      const payload = await fetchClusters(clustersCount, signal);
-      setData(payload);
-      setSelectedLocationId((prev) => {
-        if (prev && payload.records?.some((item) => item.id === prev)) {
-          return prev;
-        }
-        return payload.records?.[0]?.id ?? null;
-      });
-    } catch (err) {
-      if (err.name === "AbortError") return;
-      setError(err.message || "Terjadi kesalahan saat mengambil data klaster.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadData = useCallback(
+    async ({ clustersCount, startDate, endDate, signal }) => {
+      setLoading(true);
+      setError("");
+      try {
+        const payload = await fetchClusters({
+          nClusters: clustersCount,
+          startDate,
+          endDate,
+          signal,
+        });
+        setData(payload);
+        setSelectedLocationId((prev) => {
+          if (prev && payload.records?.some((item) => item.id === prev)) {
+            return prev;
+          }
+          return payload.records?.[0]?.id ?? null;
+        });
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        setError(
+          err.message || "Terjadi kesalahan saat mengambil data klaster gempa."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
-  // Muat data saat halaman dibuka atau jumlah klaster diubah (tanpa auto-refresh/polling)
+  // Muat data hanya saat halaman dibuka, jumlah klaster diubah, atau rentang tanggal diterapkan (tanpa auto-polling)
   useEffect(() => {
     const controller = new AbortController();
-    loadData(nClusters, controller.signal);
+    loadData({
+      clustersCount: nClusters,
+      startDate: appliedRange.startDate,
+      endDate: appliedRange.endDate,
+      signal: controller.signal,
+    });
     return () => controller.abort();
-  }, [nClusters, loadData]);
+  }, [nClusters, appliedRange, loadData]);
 
   const allRecords = data?.records ?? [];
   const clusterSummary = data?.cluster_summary ?? data?.cluster_profiles ?? [];
@@ -56,7 +81,6 @@ export default function App() {
     );
   }, [allRecords, activeClusterFilter]);
 
-  // Pastikan lokasi terpilih tetap relevan jika filter klaster diubah
   useEffect(() => {
     if (visibleRecords.length === 0) return;
     const stillVisible = visibleRecords.some(
@@ -82,8 +106,37 @@ export default function App() {
     setNClusters(nextClusters);
   };
 
-  const handleSelectLocation = (volcano) => {
-    setSelectedLocationId(volcano.id);
+  const handleApplyAndRefresh = () => {
+    if (!draftStartDate || !draftEndDate) {
+      setDateError("Tanggal mulai dan tanggal akhir wajib diisi.");
+      return;
+    }
+    if (draftStartDate > draftEndDate) {
+      setDateError("Tanggal mulai tidak boleh melebihi tanggal akhir.");
+      return;
+    }
+    setDateError("");
+    setActiveClusterFilter(null);
+
+    if (
+      draftStartDate !== appliedRange.startDate ||
+      draftEndDate !== appliedRange.endDate
+    ) {
+      setAppliedRange({
+        startDate: draftStartDate,
+        endDate: draftEndDate,
+      });
+    } else {
+      loadData({
+        clustersCount: nClusters,
+        startDate: draftStartDate,
+        endDate: draftEndDate,
+      });
+    }
+  };
+
+  const handleSelectLocation = (eq) => {
+    setSelectedLocationId(eq.id);
     setMobileDetailOpen(true);
   };
 
@@ -105,7 +158,7 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => loadData(nClusters)}
+              onClick={handleApplyAndRefresh}
               className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-xs font-semibold text-white"
             >
               Coba Lagi
@@ -113,11 +166,22 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. Ringkasan Klaster & Kontrol ML */}
+        {/* 2. Ringkasan Klaster, Filter Tanggal & Kontrol ML */}
         <ClusterOverview
           nClusters={nClusters}
           onChangeClusters={handleChangeClusters}
-          onRefresh={() => loadData(nClusters)}
+          startDate={draftStartDate}
+          endDate={draftEndDate}
+          onChangeStartDate={(val) => {
+            setDraftStartDate(val);
+            setDateError("");
+          }}
+          onChangeEndDate={(val) => {
+            setDraftEndDate(val);
+            setDateError("");
+          }}
+          dateError={dateError}
+          onApplyAndRefresh={handleApplyAndRefresh}
           loading={loading}
           model={model}
           clusterSummary={clusterSummary}
@@ -149,8 +213,8 @@ export default function App() {
           </div>
         </section>
 
-        {/* Tabel Ringkas Lokasi */}
-        <VolcanoTable
+        {/* Tabel Ringkas Kejadian Gempa Bumi */}
+        <EarthquakeTable
           records={visibleRecords}
           selectedLocationId={selectedLocation?.id ?? null}
           onSelectLocation={handleSelectLocation}

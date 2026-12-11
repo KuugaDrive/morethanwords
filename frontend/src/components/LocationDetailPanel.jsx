@@ -5,14 +5,20 @@ import {
   CheckSquare,
   Clock,
   Compass,
+  ExternalLink,
+  FileText,
+  Gauge,
   MapPin,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Waves,
   X,
 } from "lucide-react";
 import {
+  formatEventDatetime,
   formatWibTimestamp,
+  isSafeExternalUrl,
   loadLocationChecklist,
   saveLocationChecklist,
 } from "../utils/formatters";
@@ -25,7 +31,7 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
   const educationItems = location?.preparedness_analysis?.education_focus ?? [];
   const analysis = location?.preparedness_analysis;
 
-  // Muat status checklist dari localStorage setiap kali lokasi berubah
+  // Muat status checklist dari localStorage setiap kali kejadian/lokasi berubah
   useEffect(() => {
     if (!locationId) {
       setCheckedMap({});
@@ -51,14 +57,14 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
 
   if (!location) {
     return (
-      <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-center p-6 text-slate-600">
+      <div className="h-full min-h-[340px] flex flex-col items-center justify-center text-center p-6 text-slate-600">
         <MapPin className="h-10 w-10 text-slate-300 mb-3" />
         <p className="text-sm font-semibold text-slate-800">
-          Belum ada lokasi yang dipilih
+          Belum ada kejadian gempa yang dipilih
         </p>
         <p className="text-xs text-slate-600 mt-1 max-w-xs">
-          Klik salah satu titik gunung api pada peta Indonesia atau pilih dari
-          daftar lokasi untuk melihat data resmi dan panduan kesiapsiagaan.
+          Klik salah satu titik episenter pada peta Indonesia atau pilih baris di
+          tabel untuk melihat data resmi MAGMA dan panduan kesiapsiagaan.
         </p>
       </div>
     );
@@ -69,16 +75,31 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
   const progressPct =
     totalChecklist > 0 ? Math.round((completedCount / totalChecklist) * 100) : 0;
 
+  const tsunamiKnown = typeof location.berpotensi_tsunami === "boolean";
+  const isTsunamiPotential = location.berpotensi_tsunami === true;
+  const intensityLabel =
+    location.intensitas && String(location.intensitas).trim()
+      ? location.intensitas
+      : "Belum dilaporkan";
+  const officialShareUrl = isSafeExternalUrl(location?.share?.url)
+    ? location.share.url
+    : null;
+  const rekomendasiLines = (location.rekomendasi_text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const deskripsiText = (location.deskripsi_text || "").trim();
+
   return (
     <div className="flex flex-col h-full">
       {/* Header Panel Detail */}
       <div className="px-4 py-3.5 border-b border-slate-200 bg-white flex items-start justify-between gap-3 sticky top-0 z-10">
-        <div>
+        <div className="min-w-0">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Detail Lokasi Pemantauan
+            Detail Kejadian Gempa Bumi
           </span>
-          <h2 className="text-base font-extrabold text-slate-900 leading-tight mt-0.5">
-            {location.name}
+          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug mt-0.5">
+            {location.judul || location.lokasi || "Kajian Gempa Bumi"}
           </h2>
         </div>
 
@@ -87,7 +108,7 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
             type="button"
             onClick={onClose}
             aria-label="Tutup panel detail"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
@@ -101,7 +122,7 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
           aria-label="Data Resmi MAGMA Indonesia"
           className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4 space-y-3"
         >
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-slate-800 shrink-0" />
               <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
@@ -109,30 +130,84 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
               </h3>
             </div>
             <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-800">
-              Tanpa Modifikasi
+              Apa Adanya · PVMBG
             </span>
           </div>
 
-          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium">Nama Lokasi</dt>
-              <dd className="mt-0.5 font-bold text-slate-900">{location.name}</dd>
+          {/* Badge Status Potensi Tsunami (apa adanya dari field berpotensi_tsunami) */}
+          <div
+            className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+              isTsunamiPotential
+                ? "bg-red-50 border-red-300 text-red-900"
+                : "bg-white border-slate-200 text-slate-800"
+            }`}
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <Waves
+                className={`h-4 w-4 shrink-0 ${
+                  isTsunamiPotential ? "text-red-600" : "text-slate-500"
+                }`}
+              />
+              <span>Status Potensi Tsunami:</span>
+            </span>
+            <span
+              className={`font-extrabold px-2 py-0.5 rounded-full text-[11px] ${
+                !tsunamiKnown
+                  ? "bg-slate-100 text-slate-700"
+                  : isTsunamiPotential
+                  ? "bg-red-600 text-white"
+                  : "bg-slate-100 text-slate-800 border border-slate-300"
+              }`}
+            >
+              {!tsunamiKnown
+                ? "Belum dilaporkan"
+                : isTsunamiPotential
+                ? "Berpotensi Tsunami"
+                : "Tidak Berpotensi Tsunami"}
+            </span>
+          </div>
+
+          {/* Atribut Resmi Kejadian Gempa */}
+          <dl className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="bg-white rounded-lg border border-slate-200 p-2.5 col-span-2">
+              <dt className="text-slate-500 font-medium">Waktu Kejadian</dt>
+              <dd className="mt-0.5 font-bold text-slate-900">
+                {formatEventDatetime(location.local_datetime, location.time_zone)}
+              </dd>
             </div>
 
             <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium">Provinsi</dt>
+              <dt className="text-slate-500 font-medium">Magnitudo</dt>
+              <dd className="mt-0.5 text-sm font-extrabold text-slate-950">
+                {location.magnitude ?? "-"} SR
+              </dd>
+            </div>
+
+            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+              <dt className="text-slate-500 font-medium">Kedalaman</dt>
+              <dd className="mt-0.5 text-sm font-extrabold text-slate-950">
+                {location.kedalaman ?? "-"} km
+              </dd>
+            </div>
+
+            <div className="bg-white rounded-lg border border-slate-200 p-2.5 col-span-2">
+              <dt className="text-slate-500 font-medium">Lokasi &amp; Kota Terdekat</dt>
               <dd className="mt-0.5 font-semibold text-slate-900">
-                {location.province}
+                {location.lokasi || "-"}
               </dd>
+              {location.kota_terdekat && (
+                <dd className="mt-0.5 text-[11px] text-slate-600">
+                  Kota terdekat: {location.kota_terdekat}
+                </dd>
+              )}
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5 sm:col-span-2">
-              <dt className="text-slate-500 font-medium">
-                Status Tingkat Aktivitas Resmi (PVMBG)
+            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
+              <dt className="text-slate-500 font-medium flex items-center gap-1">
+                <Gauge className="h-3 w-3" />
+                <span>Skala Intensitas</span>
               </dt>
-              <dd className="mt-1 text-sm font-extrabold text-slate-950">
-                {location.official_status}
-              </dd>
+              <dd className="mt-0.5 font-bold text-slate-900">{intensityLabel}</dd>
             </div>
 
             <div className="bg-white rounded-lg border border-slate-200 p-2.5">
@@ -144,23 +219,60 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
                 {location.latitude}, {location.longitude}
               </dd>
             </div>
-
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium">Data Aktivitas (30h)</dt>
-              <dd className="mt-0.5 font-semibold text-slate-900">
-                {location.event_count_30d} kejadian · {location.max_column_height_m} m
-              </dd>
-            </div>
           </dl>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-600 pt-1">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
-            <span>
-              Pembaruan data:{" "}
-              <strong className="text-slate-800">
-                {formatWibTimestamp(meta?.last_updated)}
-              </strong>
-            </span>
+          {/* Deskripsi Ringkas (jika tersedia) */}
+          {deskripsiText && (
+            <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1 text-xs">
+              <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                <span>Deskripsi Kajian Resmi</span>
+              </div>
+              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                {deskripsiText}
+              </p>
+            </div>
+          )}
+
+          {/* Rekomendasi Resmi PVMBG (teks bersih anti-XSS dari backend) */}
+          <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1.5 text-xs">
+            <div className="font-bold text-slate-900">Rekomendasi Resmi PVMBG</div>
+            {rekomendasiLines.length > 0 ? (
+              <div className="space-y-1 text-slate-700 leading-relaxed">
+                {rekomendasiLines.map((line, idx) => (
+                  <p key={idx}>{line}</p>
+                ))}
+              </div>
+            ) : (
+              <p className="text-slate-500 italic">
+                Belum terdapat catatan rekomendasi tertulis pada laporan ini.
+              </p>
+            )}
+          </div>
+
+          {/* Tautan Sumber Resmi MAGMA + Stempel Pembaruan */}
+          <div className="flex flex-col gap-2 pt-1">
+            {officialShareUrl && (
+              <a
+                href={officialShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 w-full rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 py-2 text-xs font-bold text-slate-900 transition-colors"
+              >
+                <span>Buka Kajian Resmi di MAGMA Indonesia</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            )}
+
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+              <span>
+                Pembaruan cache:{" "}
+                <strong className="text-slate-800">
+                  {formatWibTimestamp(meta?.last_updated)}
+                </strong>
+              </span>
+            </div>
           </div>
         </section>
 
@@ -202,16 +314,16 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
               {analysis?.summary}
             </p>
             <p className="text-[11px] text-slate-500 italic">
-              * Profil ini adalah hasil pengelompokan ML untuk panduan edukasi &amp;
-              kesiapsiagaan, bukan pengganti status resmi PVMBG.
+              * Profil ini merupakan hasil klasterisasi K-Means (magnitudo &amp;
+              kedalaman) untuk edukasi kesiapsiagaan, bukan peringatan resmi PVMBG.
             </p>
           </div>
 
-          {/* Fokus Edukasi untuk Relawan / Pemda */}
+          {/* Fokus Edukasi untuk Masyarakat / Relawan / Pemda */}
           <div className="space-y-2 rounded-lg bg-slate-50 border border-slate-200 p-3">
             <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
               <BookOpen className="h-4 w-4 text-indigo-700 shrink-0" />
-              <span>Fokus Edukasi untuk Relawan &amp; Pemda</span>
+              <span>Fokus Edukasi Masyarakat &amp; Relawan</span>
             </div>
             <ul className="space-y-1.5 text-xs text-slate-800 list-disc pl-4 leading-relaxed">
               {educationItems.map((item, idx) => (
@@ -240,11 +352,10 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
               )}
             </div>
 
-            {/* Progress Bar Kesiapsiagaan */}
             <div className="space-y-1">
               <div className="flex items-center justify-between text-[11px] font-medium text-slate-700">
                 <span>
-                  Progres lokasi ini:{" "}
+                  Progres kesiapan Anda:{" "}
                   <strong>
                     {completedCount}/{totalChecklist} langkah
                   </strong>
@@ -288,8 +399,7 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
             <div className="flex items-center gap-1.5 text-[11px] text-emerald-900 pt-0.5">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
               <span>
-                Centang tersimpan otomatis di browser Anda untuk lokasi{" "}
-                <strong>{location.name}</strong>.
+                Centang tersimpan otomatis di browser Anda untuk kajian lokasi ini.
               </span>
             </div>
           </div>
@@ -305,7 +415,6 @@ export default function LocationDetailPanel({
   mobileOpen,
   onCloseMobile,
 }) {
-  // Tutup modal mobile dengan tombol Escape
   useEffect(() => {
     if (!mobileOpen) return undefined;
     const handleKeyDown = (event) => {
@@ -319,8 +428,8 @@ export default function LocationDetailPanel({
     <>
       {/* Desktop: Panel Sisi Kanan */}
       <aside
-        aria-label="Panel Detail Lokasi"
-        className="hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden max-h-[654px]"
+        aria-label="Panel Detail Kejadian Gempa"
+        className="hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden max-h-[674px]"
       >
         <DetailBody
           location={location}
@@ -330,12 +439,12 @@ export default function LocationDetailPanel({
         />
       </aside>
 
-      {/* Mobile & Tablet: Modal Overlay saat Marker/Lokasi Diklik */}
+      {/* Mobile & Tablet: Modal Overlay saat Marker/Baris Diklik */}
       {mobileOpen && location && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Detail kesiapsiagaan ${location.name}`}
+          aria-label={`Detail kesiapsiagaan ${location.judul || location.lokasi}`}
           className="fixed inset-0 z-50 lg:hidden flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-0 sm:p-4"
           onClick={onCloseMobile}
         >

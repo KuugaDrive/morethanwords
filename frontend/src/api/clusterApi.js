@@ -3,15 +3,30 @@ const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 /**
- * Mengambil hasil klasterisasi gunung api dari backend lokal GeoCluster-ID.
+ * Mengambil hasil klasterisasi gempa bumi & tsunami dari backend lokal GeoCluster-ID.
  * Frontend tidak pernah mengakses MAGMA API secara langsung maupun menyimpan kredensial.
  *
- * @param {number} nClusters Jumlah klaster (2 atau 3)
- * @param {AbortSignal} [signal] Optional AbortSignal untuk pembatalan request
+ * @param {object} options
+ * @param {number} [options.nClusters=3] Jumlah klaster (2 atau 3)
+ * @param {string} [options.startDate] Tanggal awal format YYYY-MM-DD (WIB)
+ * @param {string} [options.endDate] Tanggal akhir format YYYY-MM-DD (WIB)
+ * @param {AbortSignal} [options.signal] Optional AbortSignal untuk pembatalan request
  */
-export async function fetchClusters(nClusters = 3, signal) {
+export async function fetchClusters({
+  nClusters = 3,
+  startDate,
+  endDate,
+  signal,
+} = {}) {
   const safeClusters = Number(nClusters) === 2 ? 2 : 3;
-  const url = `${API_BASE_URL}/api/v1/clusters?n_clusters=${safeClusters}`;
+  const params = new URLSearchParams({
+    n_clusters: String(safeClusters),
+  });
+
+  if (startDate) params.set("start_date", startDate);
+  if (endDate) params.set("end_date", endDate);
+
+  const url = `${API_BASE_URL}/api/v1/clusters?${params.toString()}`;
 
   const response = await fetch(url, {
     method: "GET",
@@ -34,7 +49,7 @@ export async function fetchClusters(nClusters = 3, signal) {
     } catch {
       // Abaikan jika body error bukan JSON
     }
-    throw new Error(`Gagal memuat data klaster dari backend (${detail}).`);
+    throw new Error(`Gagal memuat data klaster gempa dari backend (${detail}).`);
   }
 
   return response.json();

@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Clock, Database, Mountain, Zap } from "lucide-react";
+import { Activity, AlertTriangle, Clock, Database, Zap } from "lucide-react";
 import { formatWibTimestamp } from "../utils/formatters";
 
 export default function HeaderCompliance({ meta }) {
@@ -9,7 +9,7 @@ export default function HeaderCompliance({ meta }) {
 
   return (
     <div className="sticky top-0 z-30 shadow-sm">
-      {/* Header Utama (tanpa logo instansi resmi) */}
+      {/* Header Utama (tanpa logo PVMBG, Badan Geologi, atau Kementerian ESDM) */}
       <header className="bg-slate-900 text-white border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start sm:items-center gap-3">
@@ -17,14 +17,14 @@ export default function HeaderCompliance({ meta }) {
               className="h-9 w-9 rounded-lg bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shrink-0 mt-0.5 sm:mt-0"
               aria-hidden="true"
             >
-              <Mountain className="h-5 w-5" />
+              <Activity className="h-5 w-5" />
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-bold tracking-tight text-white leading-snug">
                 GeoCluster-ID — Sistem Analisis Klaster &amp; Kesiapsiagaan Bencana Geologi
               </h1>
               <p className="text-xs text-slate-300 mt-0.5">
-                Edukasi &amp; pemetaan kesiapsiagaan masyarakat berbasis pengelompokan data terbuka
+                Pemetaan klaster kejadian gempa bumi &amp; tsunami untuk edukasi kesiapsiagaan masyarakat
               </p>
             </div>
           </div>
