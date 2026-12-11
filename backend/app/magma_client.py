@@ -230,19 +230,27 @@ class MagmaAPIClient:
     @classmethod
     def _generate_mock_earthquakes(
         cls,
-        start_date: str,
-        end_date: str,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        search: str | None = None,
     ) -> list[dict[str, Any]]:
         """
-        Menyediakan 11 data simulasi gempa bumi Indonesia dengan struktur 100%
-        mengikuti skema resmi MAGMA Open API v2 (/api/v2/earthquake-tsunami/filter).
+        Menyediakan data simulasi gempa bumi Indonesia (termasuk sampel Kabupaten Bogor)
+        dengan struktur 100% mengikuti skema resmi MAGMA Open API v2.
         """
+        today_wib = datetime.now(WIB).date()
         try:
-            end_dt = date.fromisoformat(end_date)
-            start_dt = date.fromisoformat(start_date)
+            end_dt = date.fromisoformat(end_date) if end_date else today_wib
         except ValueError:
-            end_dt = datetime.now(WIB).date()
-            start_dt = end_dt - timedelta(days=60)
+            end_dt = today_wib
+        try:
+            start_dt = (
+                date.fromisoformat(start_date)
+                if start_date
+                else end_dt - timedelta(days=180)
+            )
+        except ValueError:
+            start_dt = end_dt - timedelta(days=180)
 
         span_days = max(1, (end_dt - start_dt).days)
 
@@ -539,7 +547,95 @@ class MagmaAPIClient:
                     "description": "Kajian Gempa Bumi Selatan Pacitan M 6.4 — MAGMA Indonesia",
                 },
             },
+            # Sampel simulasi wilayah Kabupaten Bogor (untuk pengujian mode mock)
+            {
+                "id": "a1b2c3d4-2001-4a00-8001-000000000012",
+                "judul": "ANALISIS GEOLOGI KEJADIAN GEMPA BUMI DI 24 KM BARATDAYA KAB-BOGOR-JABAR",
+                "deskripsi": (
+                    "<p>Gempa bumi tektonik dangkal terjadi di wilayah barat daya Kabupaten Bogor, Jawa Barat, "
+                    "dengan magnitudo M 4,6 pada kedalaman 10 km akibat aktivitas sesar aktif lokal.</p>"
+                ),
+                "rekomendasi": (
+                    "<ul><li>Masyarakat diimbau tetap tenang dan waspada terhadap gempa susulan.</li>"
+                    "<li>Periksa kondisi dinding bangunan sebelum kembali beraktivitas di dalam ruangan.</li></ul>"
+                ),
+                "local_datetime": _dt_str(0.10, "06:12:40"),
+                "time_zone": "WIB",
+                "magnitude": 4.6,
+                "kedalaman": 10.0,
+                "latitude": -6.71,
+                "longitude": 106.62,
+                "lokasi": "KAB-BOGOR-JABAR",
+                "kota_terdekat": "24 km BaratDaya KAB-BOGOR-JABAR",
+                "intensitas": "III-IV MMI",
+                "berpotensi_tsunami": False,
+                "share": {
+                    "url": "https://magma.esdm.go.id/earthquake/event-study/simulasi-bogor-1/detail",
+                    "description": "Kajian Gempa Bumi Kabupaten Bogor M 4.6 — MAGMA Indonesia",
+                },
+            },
+            {
+                "id": "a1b2c3d4-2002-4a00-8001-000000000013",
+                "judul": "ANALISIS GEOLOGI KEJADIAN GEMPA BUMI DI 18 KM TENGGARA KAB-BOGOR-JABAR",
+                "deskripsi": (
+                    "<p>Gempa bumi berkekuatan M 3,9 terjadi di tenggara Kabupaten Bogor pada kedalaman 14 km "
+                    "dan dirasakan ringan di sekitar Cisarua dan Megamendung.</p>"
+                ),
+                "rekomendasi": (
+                    "<ul><li>Tetap tenang dan ikuti arahan petugas BPBD Kabupaten Bogor.</li>"
+                    "<li>Waspadai potensi gerakan tanah pada lereng terjal saat hujan deras.</li></ul>"
+                ),
+                "local_datetime": _dt_str(0.38, "14:25:18"),
+                "time_zone": "WIB",
+                "magnitude": 3.9,
+                "kedalaman": 14.0,
+                "latitude": -6.68,
+                "longitude": 106.92,
+                "lokasi": "KAB-BOGOR-JABAR",
+                "kota_terdekat": "18 km Tenggara KAB-BOGOR-JABAR",
+                "intensitas": "II-III MMI",
+                "berpotensi_tsunami": False,
+                "share": {
+                    "url": "https://magma.esdm.go.id/earthquake/event-study/simulasi-bogor-2/detail",
+                    "description": "Kajian Gempa Bumi Kabupaten Bogor M 3.9 — MAGMA Indonesia",
+                },
+            },
+            {
+                "id": "a1b2c3d4-2003-4a00-8001-000000000014",
+                "judul": "ANALISIS GEOLOGI KEJADIAN GEMPA BUMI DI 31 KM BARATLAUT KAB-BOGOR-JABAR",
+                "deskripsi": (
+                    "<p>Gempa bumi bermagnitudo M 5,1 pada kedalaman 112 km di wilayah barat laut Kabupaten Bogor "
+                    "dipicu aktivitas subduksi Lempeng Indo-Australia di bawah Pulau Jawa.</p>"
+                ),
+                "rekomendasi": (
+                    "<ul><li>Masyarakat diimbau tetap tenang dan memantau informasi resmi PVMBG dan BMKG.</li></ul>"
+                ),
+                "local_datetime": _dt_str(0.62, "20:41:05"),
+                "time_zone": "WIB",
+                "magnitude": 5.1,
+                "kedalaman": 112.0,
+                "latitude": -6.42,
+                "longitude": 106.51,
+                "lokasi": "KAB-BOGOR-JABAR",
+                "kota_terdekat": "31 km BaratLaut KAB-BOGOR-JABAR",
+                "intensitas": "II MMI",
+                "berpotensi_tsunami": False,
+                "share": {
+                    "url": "https://magma.esdm.go.id/earthquake/event-study/simulasi-bogor-3/detail",
+                    "description": "Kajian Gempa Bumi Kabupaten Bogor M 5.1 — MAGMA Indonesia",
+                },
+            },
         ]
+
+        query = (search or "").strip().lower()
+        if query:
+            raw_records = [
+                item
+                for item in raw_records
+                if query in str(item.get("lokasi", "")).lower()
+                or query in str(item.get("kota_terdekat", "")).lower()
+                or query in str(item.get("judul", "")).lower()
+            ]
 
         return [cls._enrich_earthquake_record(item) for item in raw_records]
 
@@ -547,19 +643,24 @@ class MagmaAPIClient:
         self,
         client: httpx.AsyncClient,
         token: str,
-        start_date: str,
-        end_date: str,
+        start_date: str | None,
+        end_date: str | None,
+        search: str | None,
         page: int,
     ) -> dict[str, Any]:
         url = f"{self._normalized_base_url()}/api/v2/earthquake-tsunami/filter"
+        query_params: dict[str, Any] = {"page": page}
+        if start_date:
+            query_params["start_date"] = start_date
+        if end_date:
+            query_params["end_date"] = end_date
+        if search:
+            query_params["search"] = search
+
         try:
             response = await client.get(
                 url,
-                params={
-                    "start_date": start_date,
-                    "end_date": end_date,
-                    "page": page,
-                },
+                params=query_params,
                 headers={
                     "Authorization": f"Bearer {token}",
                     "Accept": "application/json",
@@ -617,15 +718,23 @@ class MagmaAPIClient:
 
     async def fetch_earthquakes(
         self,
-        start_date: str,
-        end_date: str,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        search: str | None = None,
         ttl_seconds: int | None = None,
     ) -> dict[str, Any]:
         """
         Mengambil data kajian Gempa Bumi & Tsunami dari Valkey cache atau MAGMA Open API v2.
+        Semua parameter filter (`start_date`, `end_date`, `search`) bersifat opsional.
         """
         ttl = ttl_seconds or settings.cache_ttl_seconds
-        full_cache_key = f"{self.EARTHQUAKE_CACHE_PREFIX}{start_date}:{end_date}"
+        normalized_search = (search or "").strip()
+        start_key = start_date or "all"
+        end_key = end_date or "all"
+        search_key = normalized_search.lower() if normalized_search else "all"
+        full_cache_key = (
+            f"{self.EARTHQUAKE_CACHE_PREFIX}{start_key}:{end_key}:{search_key}"
+        )
 
         try:
             cached_raw = await self._redis.get(full_cache_key)
@@ -643,11 +752,16 @@ class MagmaAPIClient:
 
         source_meta: dict[str, Any] = {}
         if settings.use_mock_data:
-            enriched_records = self._generate_mock_earthquakes(start_date, end_date)
+            enriched_records = self._generate_mock_earthquakes(
+                start_date=start_date,
+                end_date=end_date,
+                search=normalized_search or None,
+            )
             source_meta = {
                 "pages_fetched": 1,
                 "total_available": len(enriched_records),
                 "mode": "mock",
+                "search": normalized_search or None,
             }
         else:
             token = await self.get_bearer_token()
@@ -661,6 +775,7 @@ class MagmaAPIClient:
                     token=token,
                     start_date=start_date,
                     end_date=end_date,
+                    search=normalized_search or None,
                     page=1,
                 )
                 combined_raw.extend(page1.get("data") or [])
@@ -677,6 +792,7 @@ class MagmaAPIClient:
                         token=token,
                         start_date=start_date,
                         end_date=end_date,
+                        search=normalized_search or None,
                         page=2,
                     )
                     combined_raw.extend(page2.get("data") or [])
@@ -691,6 +807,7 @@ class MagmaAPIClient:
                 "pages_fetched": pages_fetched,
                 "total_available": total_available,
                 "mode": "live_magma_v2",
+                "search": normalized_search or None,
             }
 
         fetched_at = self._now_wib_iso()

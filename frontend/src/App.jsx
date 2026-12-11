@@ -6,18 +6,20 @@ import ClusterOverview from "./components/ClusterOverview";
 import IndonesiaClusterMap from "./components/IndonesiaClusterMap";
 import LocationDetailPanel from "./components/LocationDetailPanel";
 import EarthquakeTable from "./components/EarthquakeTable";
-import {
-  formatWibTimestamp,
-  getDefaultDateRangeWib,
-} from "./utils/formatters";
+import { formatWibTimestamp } from "./utils/formatters";
+
+const DEFAULT_FILTER = {
+  search: "Bogor",
+  startDate: "",
+  endDate: "",
+};
 
 export default function App() {
-  const initialRange = useMemo(() => getDefaultDateRangeWib(60), []);
-
   const [nClusters, setNClusters] = useState(3);
-  const [draftStartDate, setDraftStartDate] = useState(initialRange.startDate);
-  const [draftEndDate, setDraftEndDate] = useState(initialRange.endDate);
-  const [appliedRange, setAppliedRange] = useState(initialRange);
+  const [draftSearch, setDraftSearch] = useState(DEFAULT_FILTER.search);
+  const [draftStartDate, setDraftStartDate] = useState(DEFAULT_FILTER.startDate);
+  const [draftEndDate, setDraftEndDate] = useState(DEFAULT_FILTER.endDate);
+  const [appliedFilter, setAppliedFilter] = useState(DEFAULT_FILTER);
   const [dateError, setDateError] = useState("");
 
   const [data, setData] = useState(null);
@@ -28,12 +30,13 @@ export default function App() {
   const [error, setError] = useState("");
 
   const loadData = useCallback(
-    async ({ clustersCount, startDate, endDate, signal }) => {
+    async ({ clustersCount, search, startDate, endDate, signal }) => {
       setLoading(true);
       setError("");
       try {
         const payload = await fetchClusters({
           nClusters: clustersCount,
+          search,
           startDate,
           endDate,
           signal,
@@ -57,17 +60,18 @@ export default function App() {
     []
   );
 
-  // Muat data hanya saat halaman dibuka, jumlah klaster diubah, atau rentang tanggal diterapkan (tanpa auto-polling)
+  // Muat data hanya saat halaman dibuka, jumlah klaster diubah, atau filter diterapkan (tanpa auto-polling)
   useEffect(() => {
     const controller = new AbortController();
     loadData({
       clustersCount: nClusters,
-      startDate: appliedRange.startDate,
-      endDate: appliedRange.endDate,
+      search: appliedFilter.search,
+      startDate: appliedFilter.startDate,
+      endDate: appliedFilter.endDate,
       signal: controller.signal,
     });
     return () => controller.abort();
-  }, [nClusters, appliedRange, loadData]);
+  }, [nClusters, appliedFilter, loadData]);
 
   const allRecords = data?.records ?? [];
   const clusterSummary = data?.cluster_summary ?? data?.cluster_profiles ?? [];
@@ -107,32 +111,48 @@ export default function App() {
   };
 
   const handleApplyAndRefresh = () => {
-    if (!draftStartDate || !draftEndDate) {
-      setDateError("Tanggal mulai dan tanggal akhir wajib diisi.");
-      return;
-    }
-    if (draftStartDate > draftEndDate) {
+    if (draftStartDate && draftEndDate && draftStartDate > draftEndDate) {
       setDateError("Tanggal mulai tidak boleh melebihi tanggal akhir.");
       return;
     }
     setDateError("");
     setActiveClusterFilter(null);
 
-    if (
-      draftStartDate !== appliedRange.startDate ||
-      draftEndDate !== appliedRange.endDate
-    ) {
-      setAppliedRange({
+    const nextSearch = draftSearch.trim();
+    const sameFilter =
+      nextSearch === appliedFilter.search &&
+      draftStartDate === appliedFilter.startDate &&
+      draftEndDate === appliedFilter.endDate;
+
+    if (!sameFilter) {
+      setAppliedFilter({
+        search: nextSearch,
         startDate: draftStartDate,
         endDate: draftEndDate,
       });
     } else {
       loadData({
         clustersCount: nClusters,
+        search: nextSearch,
         startDate: draftStartDate,
         endDate: draftEndDate,
       });
     }
+  };
+
+  const handleQuickPreset = ({ search, startDate, endDate }) => {
+    const cleanSearch = (search || "").trim();
+    setDateError("");
+    setDraftSearch(cleanSearch);
+    setDraftStartDate(startDate || "");
+    setDraftEndDate(endDate || "");
+    setActiveClusterFilter(null);
+    setMobileDetailOpen(false);
+    setAppliedFilter({
+      search: cleanSearch,
+      startDate: startDate || "",
+      endDate: endDate || "",
+    });
   };
 
   const handleSelectLocation = (eq) => {
@@ -166,10 +186,13 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. Ringkasan Klaster, Filter Tanggal & Kontrol ML */}
+        {/* 2. Ringkasan Klaster, Filter Wilayah/Tanggal & Kontrol ML */}
         <ClusterOverview
           nClusters={nClusters}
           onChangeClusters={handleChangeClusters}
+          search={draftSearch}
+          onChangeSearch={setDraftSearch}
+          appliedSearch={appliedFilter.search}
           startDate={draftStartDate}
           endDate={draftEndDate}
           onChangeStartDate={(val) => {
@@ -182,6 +205,7 @@ export default function App() {
           }}
           dateError={dateError}
           onApplyAndRefresh={handleApplyAndRefresh}
+          onQuickPreset={handleQuickPreset}
           loading={loading}
           model={model}
           clusterSummary={clusterSummary}
@@ -190,7 +214,7 @@ export default function App() {
           totalLocations={allRecords.length}
         />
 
-        {/* 3 & 4. Peta Interaktif Indonesia + Panel Detail (Sidebar Desktop / Modal Mobile) */}
+        {/* 3 & 4. Peta Interaktif + Panel Detail (Sidebar Desktop / Modal Mobile) */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 xl:col-span-8">
             <IndonesiaClusterMap
@@ -200,6 +224,7 @@ export default function App() {
               selectedLocationId={selectedLocation?.id ?? null}
               onSelectLocation={handleSelectLocation}
               activeClusterFilter={activeClusterFilter}
+              appliedSearch={appliedFilter.search}
             />
           </div>
 

@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     # Ubah menjadi false untuk menarik data live dari MAGMA Open API v2
     use_mock_data: bool = True
 
+    # Default kata kunci wilayah pada filter MAGMA (kosongkan untuk seluruh Indonesia)
+    default_earthquake_search: str = "Bogor"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

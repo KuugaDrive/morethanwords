@@ -3,17 +3,19 @@ const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 /**
- * Mengambil hasil klasterisasi gempa bumi & tsunami dari backend lokal GeoCluster-ID.
+ * Mengambil hasil klasterisasi gempa bumi dari backend lokal GeoCluster-ID.
  * Frontend tidak pernah mengakses MAGMA API secara langsung maupun menyimpan kredensial.
  *
  * @param {object} options
  * @param {number} [options.nClusters=3] Jumlah klaster (2 atau 3)
- * @param {string} [options.startDate] Tanggal awal format YYYY-MM-DD (WIB)
- * @param {string} [options.endDate] Tanggal akhir format YYYY-MM-DD (WIB)
+ * @param {string} [options.search] Kata kunci wilayah/kabupaten (kosong = seluruh Indonesia)
+ * @param {string} [options.startDate] Tanggal awal opsional format YYYY-MM-DD (WIB)
+ * @param {string} [options.endDate] Tanggal akhir opsional format YYYY-MM-DD (WIB)
  * @param {AbortSignal} [options.signal] Optional AbortSignal untuk pembatalan request
  */
 export async function fetchClusters({
   nClusters = 3,
+  search,
   startDate,
   endDate,
   signal,
@@ -23,6 +25,9 @@ export async function fetchClusters({
     n_clusters: String(safeClusters),
   });
 
+  if (search !== undefined && search !== null) {
+    params.set("search", search.trim());
+  }
   if (startDate) params.set("start_date", startDate);
   if (endDate) params.set("end_date", endDate);
 

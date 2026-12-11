@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Query
@@ -6,15 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.clustering import run_earthquake_clustering
 from app.config import settings
-from app.magma_client import WIB, magma_client
+from app.magma_client import magma_client
 
 app = FastAPI(
     title="GeoCluster-ID API",
     description=(
         "Backend proxy MAGMA Open API v2 dan mesin analisis klaster kesiapsiagaan "
-        "bencana gempa bumi dan tsunami."
+        "bencana gempa bumi."
     ),
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -29,31 +29,28 @@ app.add_middleware(
 def _resolve_date_range(
     start_date: date | None,
     end_date: date | None,
-) -> tuple[str, str]:
-    """Menentukan rentang tanggal default (60 hari terakhir dalam WIB) & validasi ketat."""
-    today_wib = datetime.now(WIB).date()
-    resolved_end = end_date or today_wib
-    resolved_start = start_date or (resolved_end - timedelta(days=60))
-
-    if resolved_start > resolved_end:
+) -> tuple[str | None, str | None]:
+    """
+    Memvalidasi rentang tanggal opsional (YYYY-MM-DD, WIB).
+    Jika keduanya kosong, mengembalikan (None, None) agar menarik seluruh periode tersedia.
+    """
+    if start_date and end_date and start_date > end_date:
         raise HTTPException(
             status_code=422,
             detail="Parameter start_date tidak boleh lebih besar dari end_date.",
         )
 
-    if (resolved_end - resolved_start).days > 366:
-        raise HTTPException(
-            status_code=422,
-            detail="Rentang tanggal pencarian maksimal adalah 366 hari.",
-        )
-
-    return resolved_start.isoformat(), resolved_end.isoformat()
+    return (
+        start_date.isoformat() if start_date else None,
+        end_date.isoformat() if end_date else None,
+    )
 
 
 def build_attribution(
     fetched_at: str,
     cache_hit: bool,
     ttl_seconds: int,
+    search: str | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
     source_meta: dict[str, Any] | None = None,
@@ -67,8 +64,14 @@ def build_attribution(
             "Bukan kanal peringatan resmi PVMBG. "
             "Status dan tingkat aktivitas resmi selalu mengacu pada MAGMA Indonesia, PVMBG."
         ),
+        "filter": {
+            "search": search or None,
+            "start_date": start_date,
+            "end_date": end_date,
+            "time_zone": "WIB",
+        },
     }
-    if start_date and end_date:
+    if start_date or end_date:
         payload["date_range"] = {
             "start_date": start_date,
             "end_date": end_date,
@@ -87,26 +90,37 @@ async def health_check():
         "status": "ok" if valkey_ok else "degraded",
         "valkey_connected": valkey_ok,
         "mode": "mock" if settings.use_mock_data else "live_magma_v2",
+        "default_search": settings.default_earthquake_search or None,
     }
 
 
 @app.get("/api/v1/disasters/sample")
 async def get_disaster_sample(
+    search: str | None = Query(
+        default=settings.default_earthquake_search,
+        max_length=100,
+        description=(
+            "Filter wilayah/kabupaten (case-insensitive partial match). "
+            "Default: 'Bogor'. Kirim string kosong untuk seluruh Indonesia."
+        ),
+    ),
     start_date: date | None = Query(
         default=None,
-        description="Tanggal mulai (YYYY-MM-DD, WIB). Default: 60 hari terakhir.",
+        description="Tanggal mulai opsional (YYYY-MM-DD, WIB). Kosong = semua waktu.",
     ),
     end_date: date | None = Query(
         default=None,
-        description="Tanggal akhir (YYYY-MM-DD, WIB). Default: hari ini (WIB).",
+        description="Tanggal akhir opsional (YYYY-MM-DD, WIB). Kosong = semua waktu.",
     ),
 ):
     """Endpoint uji coba tarikan data gempa bumi + cache Valkey + atribusi wajib MAGMA."""
     resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
+    normalized_search = (search or "").strip() or None
     try:
         result = await magma_client.fetch_earthquakes(
             start_date=resolved_start,
             end_date=resolved_end,
+            search=normalized_search,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -121,6 +135,7 @@ async def get_disaster_sample(
             fetched_at=result["fetched_at"],
             cache_hit=result["cache_hit"],
             ttl_seconds=result["cache_ttl_seconds"],
+            search=normalized_search,
             start_date=resolved_start,
             end_date=resolved_end,
             source_meta=result.get("source_meta"),
@@ -137,21 +152,31 @@ async def get_earthquake_clusters(
         le=3,
         description="Jumlah klaster kesiapsiagaan yang diinginkan (antara 2 sampai 3).",
     ),
+    search: str | None = Query(
+        default=settings.default_earthquake_search,
+        max_length=100,
+        description=(
+            "Filter wilayah/kabupaten (case-insensitive partial match). "
+            "Default: 'Bogor'. Kirim string kosong untuk seluruh Indonesia."
+        ),
+    ),
     start_date: date | None = Query(
         default=None,
-        description="Tanggal mulai periode gempa (YYYY-MM-DD, WIB). Default: 60 hari sebelum end_date.",
+        description="Tanggal mulai periode gempa opsional (YYYY-MM-DD, WIB). Kosong = semua waktu.",
     ),
     end_date: date | None = Query(
         default=None,
-        description="Tanggal akhir periode gempa (YYYY-MM-DD, WIB). Default: hari ini (WIB).",
+        description="Tanggal akhir periode gempa opsional (YYYY-MM-DD, WIB). Kosong = semua waktu.",
     ),
 ):
-    """Menjalankan unsupervised clustering K-Means untuk profil kesiapsiagaan gempa bumi & tsunami."""
+    """Menjalankan unsupervised clustering K-Means untuk profil kesiapsiagaan gempa bumi."""
     resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
+    normalized_search = (search or "").strip() or None
     try:
         result = await magma_client.fetch_earthquakes(
             start_date=resolved_start,
             end_date=resolved_end,
+            search=normalized_search,
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
@@ -178,6 +203,7 @@ async def get_earthquake_clusters(
             fetched_at=result["fetched_at"],
             cache_hit=result["cache_hit"],
             ttl_seconds=result["cache_ttl_seconds"],
+            search=normalized_search,
             start_date=resolved_start,
             end_date=resolved_end,
             source_meta=result.get("source_meta"),

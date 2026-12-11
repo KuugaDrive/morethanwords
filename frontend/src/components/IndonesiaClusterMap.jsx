@@ -1,5 +1,11 @@
-import React, { useMemo } from "react";
-import { CircleMarker, MapContainer, TileLayer, Tooltip } from "react-leaflet";
+import React, { useEffect, useMemo } from "react";
+import {
+  CircleMarker,
+  MapContainer,
+  TileLayer,
+  Tooltip,
+  useMap,
+} from "react-leaflet";
 import { MapPin } from "lucide-react";
 import { formatEventDatetime } from "../utils/formatters";
 
@@ -13,13 +19,43 @@ function computeProportionalRadius(eq, minMag, maxMag) {
   if (!Number.isFinite(mag)) return 9;
 
   const span = maxMag - minMag;
-  const normMag = span > 0 ? Math.min(1, Math.max(0, (mag - minMag) / span)) : 0.5;
-  // Sedikit tambahan penekanan visual untuk gempa dangkal (<= 60 km)
+  const normMag =
+    span > 0 ? Math.min(1, Math.max(0, (mag - minMag) / span)) : 0.5;
   const shallowBoost = Number.isFinite(depth) && depth <= 60 ? 0.15 : 0;
   const ratio = Math.min(1, normMag * 0.85 + shallowBoost);
 
-  // Rentang radius 7px sampai 19px
   return Math.round(7 + ratio * 12);
+}
+
+function MapViewportController({ records }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!records || records.length === 0) {
+      map.setView(INDONESIA_CENTER, DEFAULT_ZOOM, { animate: true });
+      return;
+    }
+
+    if (records.length === 1) {
+      const only = records[0];
+      map.setView([Number(only.latitude), Number(only.longitude)], 9, {
+        animate: true,
+      });
+      return;
+    }
+
+    const bounds = records.map((item) => [
+      Number(item.latitude),
+      Number(item.longitude),
+    ]);
+    map.fitBounds(bounds, {
+      padding: [45, 45],
+      maxZoom: 10,
+      animate: true,
+    });
+  }, [map, records]);
+
+  return null;
 }
 
 export default function IndonesiaClusterMap({
@@ -29,6 +65,7 @@ export default function IndonesiaClusterMap({
   selectedLocationId,
   onSelectLocation,
   activeClusterFilter,
+  appliedSearch,
 }) {
   const { minMag, maxMag } = useMemo(() => {
     const mags = allRecords
@@ -58,7 +95,8 @@ export default function IndonesiaClusterMap({
         <div className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-emerald-700 shrink-0" />
           <h2 className="text-sm font-bold text-slate-900">
-            Peta Interaktif Sebaran Klaster Gempa Bumi Indonesia
+            Peta Interaktif Sebaran Klaster Gempa Bumi
+            {appliedSearch ? ` — ${appliedSearch}` : " Indonesia"}
           </h2>
         </div>
 
@@ -76,7 +114,7 @@ export default function IndonesiaClusterMap({
           center={INDONESIA_CENTER}
           zoom={DEFAULT_ZOOM}
           minZoom={4}
-          maxZoom={13}
+          maxZoom={14}
           scrollWheelZoom
           className="h-full w-full"
         >
@@ -84,6 +122,8 @@ export default function IndonesiaClusterMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+
+          <MapViewportController records={plottableRecords} />
 
           {plottableRecords.map((eq) => {
             const analysis = eq.preparedness_analysis;
