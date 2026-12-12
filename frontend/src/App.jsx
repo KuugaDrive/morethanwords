@@ -1,10 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ShieldAlert } from "lucide-react";
-import { fetchClusters } from "./api/clusterApi";
+import {
+  fetchBogorDeepDive,
+  fetchBogorExposure,
+  fetchClusters,
+} from "./api/clusterApi";
 import HeaderCompliance from "./components/HeaderCompliance";
 import ClusterOverview from "./components/ClusterOverview";
 import IndonesiaClusterMap from "./components/IndonesiaClusterMap";
 import LocationDetailPanel from "./components/LocationDetailPanel";
+import BogorDeepDiveSection from "./components/BogorDeepDiveSection";
 import EarthquakeTable from "./components/EarthquakeTable";
 import { formatWibTimestamp } from "./utils/formatters";
 
@@ -23,8 +28,17 @@ export default function App() {
   const [dateError, setDateError] = useState("");
 
   const [data, setData] = useState(null);
+  const [bogorData, setBogorData] = useState(null);
+  const [bogorLoading, setBogorLoading] = useState(true);
   const [activeClusterFilter, setActiveClusterFilter] = useState(null);
+  const [activeBogorZoneCluster, setActiveBogorZoneCluster] = useState(null);
+  const [selectedDistrict, setSelectedDistrict] = useState(null);
+  const [focusBogorTick, setFocusBogorTick] = useState(0);
+
   const [selectedLocationId, setSelectedLocationId] = useState(null);
+  const [customExposure, setCustomExposure] = useState(null);
+  const [exposureLoading, setExposureLoading] = useState(false);
+
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -32,15 +46,31 @@ export default function App() {
   const loadData = useCallback(
     async ({ clustersCount, search, startDate, endDate, signal }) => {
       setLoading(true);
+      setBogorLoading(true);
       setError("");
-      try {
-        const payload = await fetchClusters({
+
+      // Jalankan secara paralel; error MAGMA tidak menghalangi deep-dive Kab. Bogor
+      const [clusterRes, bogorRes] = await Promise.allSettled([
+        fetchClusters({
           nClusters: clustersCount,
           search,
           startDate,
           endDate,
           signal,
-        });
+        }),
+        fetchBogorDeepDive({
+          nClusters: clustersCount,
+          search,
+          startDate,
+          endDate,
+          signal,
+        }),
+      ]);
+
+      if (signal?.aborted) return;
+
+      if (clusterRes.status === "fulfilled") {
+        const payload = clusterRes.value;
         setData(payload);
         setSelectedLocationId((prev) => {
           if (prev && payload.records?.some((item) => item.id === prev)) {
@@ -48,19 +78,26 @@ export default function App() {
           }
           return payload.records?.[0]?.id ?? null;
         });
-      } catch (err) {
-        if (err.name === "AbortError") return;
-        setError(
-          err.message || "Terjadi kesalahan saat mengambil data klaster gempa."
-        );
-      } finally {
-        setLoading(false);
+      } else {
+        const err = clusterRes.reason;
+        if (err?.name !== "AbortError") {
+          setError(
+            err?.message || "Terjadi kesalahan saat mengambil data klaster gempa."
+          );
+        }
       }
+
+      if (bogorRes.status === "fulfilled") {
+        setBogorData(bogorRes.value);
+      }
+
+      setLoading(false);
+      setBogorLoading(false);
     },
     []
   );
 
-  // Muat data hanya saat halaman dibuka, jumlah klaster diubah, atau filter diterapkan (tanpa auto-polling)
+  // Muat data saat halaman dibuka, jumlah klaster diubah, atau filter diterapkan (tanpa auto-polling)
   useEffect(() => {
     const controller = new AbortController();
     loadData({
@@ -75,7 +112,7 @@ export default function App() {
 
   const allRecords = data?.records ?? [];
   const clusterSummary = data?.cluster_summary ?? data?.cluster_profiles ?? [];
-  const meta = data?.meta;
+  const meta = data?.meta || bogorData?.meta;
   const model = data?.model;
 
   const visibleRecords = useMemo(() => {
@@ -95,6 +132,11 @@ export default function App() {
     }
   }, [visibleRecords, selectedLocationId]);
 
+  // Reset override radius setiap kali kejadian gempa yang dipilih berubah
+  useEffect(() => {
+    setCustomExposure(null);
+  }, [selectedLocationId]);
+
   const selectedLocation = useMemo(() => {
     return (
       visibleRecords.find((item) => item.id === selectedLocationId) ||
@@ -104,8 +146,33 @@ export default function App() {
     );
   }, [visibleRecords, allRecords, selectedLocationId]);
 
+  const activeExposure = customExposure || selectedLocation?.bogor_exposure || null;
+
+  const handleChangeExposureRadius = useCallback(
+    async (radiusKm) => {
+      if (!selectedLocation) return;
+      setExposureLoading(true);
+      try {
+        const res = await fetchBogorExposure({
+          lat: selectedLocation.latitude,
+          lon: selectedLocation.longitude,
+          magnitude: selectedLocation.magnitude,
+          depthKm: selectedLocation.kedalaman,
+          radiusKm,
+        });
+        setCustomExposure(res);
+      } catch {
+        // Pertahankan exposure sebelumnya jika gagal
+      } finally {
+        setExposureLoading(false);
+      }
+    },
+    [selectedLocation]
+  );
+
   const handleChangeClusters = (nextClusters) => {
     setActiveClusterFilter(null);
+    setActiveBogorZoneCluster(null);
     setMobileDetailOpen(false);
     setNClusters(nextClusters);
   };
@@ -160,6 +227,11 @@ export default function App() {
     setMobileDetailOpen(true);
   };
 
+  const handleFocusBogorMap = () => {
+    setFocusBogorTick((t) => t + 1);
+    window.scrollTo({ top: 260, behavior: "smooth" });
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* 1. Header & Banner Kepatuhan (selalu terlihat) */}
@@ -174,7 +246,14 @@ export default function App() {
           >
             <div className="flex items-center gap-2.5">
               <ShieldAlert className="h-5 w-5 text-red-600 shrink-0" />
-              <span>{error}</span>
+              <div>
+                <span>{error}</span>
+                {bogorData?.available && (
+                  <p className="text-xs text-red-800/90 mt-0.5">
+                    Analisis spasial deep-dive Kabupaten Bogor (812 zona grid &amp; 41 kecamatan) tetap aktif di bawah.
+                  </p>
+                )}
+              </div>
             </div>
             <button
               type="button"
@@ -186,7 +265,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. Ringkasan Klaster, Filter Wilayah/Tanggal & Kontrol ML */}
+        {/* 2. Ringkasan Klaster Gempa, Filter Wilayah/Tanggal & Kontrol ML */}
         <ClusterOverview
           nClusters={nClusters}
           onChangeClusters={handleChangeClusters}
@@ -214,17 +293,23 @@ export default function App() {
           totalLocations={allRecords.length}
         />
 
-        {/* 3 & 4. Peta Interaktif + Panel Detail (Sidebar Desktop / Modal Mobile) */}
+        {/* 3 & 4. Peta Interaktif (MAGMA + Layer Kab. Bogor) + Panel Detail */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-7 xl:col-span-8">
             <IndonesiaClusterMap
               allRecords={allRecords}
               visibleRecords={visibleRecords}
               clusterSummary={clusterSummary}
+              selectedLocation={selectedLocation}
               selectedLocationId={selectedLocation?.id ?? null}
               onSelectLocation={handleSelectLocation}
               activeClusterFilter={activeClusterFilter}
               appliedSearch={appliedFilter.search}
+              bogorData={bogorData}
+              activeBogorZoneCluster={activeBogorZoneCluster}
+              selectedDistrict={selectedDistrict}
+              selectedExposure={activeExposure}
+              focusBogorTick={focusBogorTick}
             />
           </div>
 
@@ -232,13 +317,27 @@ export default function App() {
             <LocationDetailPanel
               location={selectedLocation}
               meta={meta}
+              exposure={activeExposure}
+              exposureLoading={exposureLoading}
+              onChangeExposureRadius={handleChangeExposureRadius}
               mobileOpen={mobileDetailOpen}
               onCloseMobile={() => setMobileDetailOpen(false)}
             />
           </div>
         </section>
 
-        {/* Tabel Ringkas Kejadian Gempa Bumi */}
+        {/* 5. Studi Kasus Deep-Dive Kabupaten Bogor (812 Zona ML + 41 Kecamatan) */}
+        <BogorDeepDiveSection
+          bogorData={bogorData}
+          loading={bogorLoading}
+          activeZoneCluster={activeBogorZoneCluster}
+          onSelectZoneCluster={setActiveBogorZoneCluster}
+          selectedDistrict={selectedDistrict}
+          onSelectDistrict={setSelectedDistrict}
+          onFocusBogorMap={handleFocusBogorMap}
+        />
+
+        {/* 6. Tabel Ringkas Kejadian Gempa Bumi MAGMA */}
         <EarthquakeTable
           records={visibleRecords}
           selectedLocationId={selectedLocation?.id ?? null}
@@ -251,11 +350,11 @@ export default function App() {
       <footer className="border-t border-slate-200 bg-white mt-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-600">
           <div>
-            Sumber data:{" "}
+            Sumber bahaya:{" "}
             <strong className="text-slate-900">
               {meta?.source || "MAGMA Indonesia, PVMBG"}
             </strong>{" "}
-            · Peta dasar: OpenStreetMap (Leaflet)
+            · Exposure Kab. Bogor: BIG, Google Open Buildings, OSM/Disdik Jabar
           </div>
           <div>
             Pembaruan terakhir:{" "}

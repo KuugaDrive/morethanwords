@@ -4,6 +4,12 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.bogor_analysis import (
+    attach_bogor_exposure_to_records,
+    compute_earthquake_exposure,
+    get_bogor_dataset,
+    run_bogor_zone_clustering,
+)
 from app.clustering import run_earthquake_clustering
 from app.config import settings
 from app.magma_client import magma_client
@@ -168,6 +174,12 @@ async def get_earthquake_clusters(
         default=None,
         description="Tanggal akhir periode gempa opsional (YYYY-MM-DD, WIB). Kosong = semua waktu.",
     ),
+    impact_radius_km: float | None = Query(
+        default=None,
+        ge=5.0,
+        le=100.0,
+        description="Radius analisis keterpaparan Kab. Bogor (km). Kosong = adaptif sesuai magnitudo.",
+    ),
 ):
     """Menjalankan unsupervised clustering K-Means untuk profil kesiapsiagaan gempa bumi."""
     resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
@@ -198,6 +210,11 @@ async def get_earthquake_clusters(
         n_clusters=n_clusters,
     )
 
+    records_with_exposure = attach_bogor_exposure_to_records(
+        records=clustering_result["records"],
+        radius_km=impact_radius_km,
+    )
+
     return {
         "meta": build_attribution(
             fetched_at=result["fetched_at"],
@@ -211,5 +228,106 @@ async def get_earthquake_clusters(
         "model": clustering_result["model"],
         "cluster_summary": clustering_result["cluster_summary"],
         "cluster_profiles": clustering_result["cluster_profiles"],
-        "records": clustering_result["records"],
+        "records": records_with_exposure,
     }
+
+
+@app.get("/api/v1/bogor/deep-dive")
+async def get_bogor_deep_dive(
+    n_clusters: int = Query(
+        default=3,
+        ge=2,
+        le=3,
+        description="Jumlah klaster zona kesiapsiagaan Kab. Bogor (2 atau 3).",
+    ),
+    search: str | None = Query(
+        default=settings.default_earthquake_search,
+        max_length=100,
+        description="Filter wilayah gempa MAGMA untuk pembobotan paparan seismik.",
+    ),
+    start_date: date | None = Query(
+        default=None,
+        description="Tanggal mulai periode gempa opsional (YYYY-MM-DD, WIB).",
+    ),
+    end_date: date | None = Query(
+        default=None,
+        description="Tanggal akhir periode gempa opsional (YYYY-MM-DD, WIB).",
+    ),
+):
+    """
+    Studi kasus deep-dive Kabupaten Bogor:
+    Menggabungkan data keterpaparan spasial (penduduk, bangunan, RS, sekolah) dari data-maben
+    dengan data kejadian gempa MAGMA untuk klasterisasi 812 zona kesiapsiagaan.
+    """
+    ds = get_bogor_dataset()
+    if not ds.available:
+        raise HTTPException(
+            status_code=503,
+            detail="Dataset spasial Kabupaten Bogor belum tersedia di server.",
+        )
+
+    resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
+    normalized_search = (search or "").strip() or None
+
+    # Tarik data gempa MAGMA dari cache Valkey (atau live jika cache kosong)
+    earthquake_records: list[dict[str, Any]] = []
+    meta_payload: dict[str, Any]
+    try:
+        result = await magma_client.fetch_earthquakes(
+            start_date=resolved_start,
+            end_date=resolved_end,
+            search=normalized_search,
+        )
+        earthquake_records = result.get("data") or []
+        meta_payload = build_attribution(
+            fetched_at=result["fetched_at"],
+            cache_hit=result["cache_hit"],
+            ttl_seconds=result["cache_ttl_seconds"],
+            search=normalized_search,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            source_meta=result.get("source_meta"),
+        )
+    except Exception:
+        # Jika MAGMA sementara gagal, tetap sajikan analisis keterpaparan Kab. Bogor tanpa bobot seismik
+        meta_payload = {
+            "source": "MAGMA Indonesia, PVMBG + Dataset Spasial Kab. Bogor (data-maben)",
+            "disclaimer": (
+                "Bukan kanal peringatan resmi PVMBG. "
+                "Klasterisasi zona digunakan untuk edukasi & perencanaan kesiapsiagaan."
+            ),
+        }
+
+    meta_payload["exposure_sources"] = ds.summary.get("sources", [])
+
+    analysis = run_bogor_zone_clustering(
+        earthquake_records=earthquake_records,
+        n_clusters=n_clusters,
+    )
+    return {
+        "meta": meta_payload,
+        **analysis,
+    }
+
+
+@app.get("/api/v1/bogor/exposure")
+async def get_bogor_earthquake_exposure(
+    lat: float = Query(..., ge=-90.0, le=90.0, description="Lintang episenter gempa"),
+    lon: float = Query(..., ge=-180.0, le=180.0, description="Bujur episenter gempa"),
+    magnitude: float | None = Query(default=None, description="Magnitudo gempa (SR)"),
+    depth_km: float | None = Query(default=None, description="Kedalaman gempa (km)"),
+    radius_km: float = Query(
+        default=25.0,
+        ge=5.0,
+        le=100.0,
+        description="Radius estimasi keterpaparan di Kab. Bogor (km)",
+    ),
+):
+    """Menghitung ulang estimasi penduduk, bangunan, dan fasilitas Kab. Bogor dalam radius tertentu."""
+    return compute_earthquake_exposure(
+        lat=lat,
+        lon=lon,
+        magnitude=magnitude,
+        depth_km=depth_km,
+        radius_km=radius_km,
+    )

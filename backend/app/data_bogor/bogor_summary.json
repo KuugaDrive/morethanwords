@@ -1,0 +1,52 @@
+{
+  "region": "Kabupaten Bogor",
+  "province": "Jawa Barat",
+  "kode_kab": "32.01",
+  "area_km2": 2991.78,
+  "bbox": [
+    -6.78852,
+    106.40121,
+    -6.30224,
+    107.22778
+  ],
+  "center": [
+    -6.54538,
+    106.8145
+  ],
+  "grid_cell_count": 812,
+  "approx_cell_km": 2,
+  "totals": {
+    "population": 5192990,
+    "population_subcells": 167303,
+    "buildings": 588379,
+    "building_area_m2": 54998034.4,
+    "facilities_total": 3758,
+    "hospitals": 45,
+    "governments": 135,
+    "schools": 3578,
+    "districts_identified": 41
+  },
+  "sources": [
+    {
+      "layer": "Batas Administrasi",
+      "source": "BIG / Ina-Geoportal (TASWIL 1:50.000)",
+      "file": "KAB_Bogor.geojson"
+    },
+    {
+      "layer": "Sebaran Populasi",
+      "source": "Grid Kepadatan Penduduk Kab. Bogor (~93 m)",
+      "file": "Populasi_KAB_Bogor.geojson"
+    },
+    {
+      "layer": "Tapak Bangunan",
+      "source": "Google Open Buildings (Kab. Bogor)",
+      "file": "Buildings_KAB_Bogor.geojson"
+    },
+    {
+      "layer": "Fasilitas Publik",
+      "source": "OpenStreetMap & Disdik Jabar 2025",
+      "file": "Fasilitas_KAB_Bogor.geojson"
+    }
+  ],
+  "generated_at": "2026-12-12T17:19:50.995Z"
+}

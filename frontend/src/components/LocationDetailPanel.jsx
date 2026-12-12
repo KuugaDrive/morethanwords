@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   BookOpen,
+  Building2,
   CheckCircle2,
   CheckSquare,
   Clock,
@@ -8,10 +9,15 @@ import {
   ExternalLink,
   FileText,
   Gauge,
+  GraduationCap,
+  Hospital,
+  Landmark,
   MapPin,
+  Radar,
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Users,
   Waves,
   X,
 } from "lucide-react";
@@ -23,7 +29,22 @@ import {
   saveLocationChecklist,
 } from "../utils/formatters";
 
-function DetailBody({ location, meta, onClose, showCloseButton }) {
+const EXPOSURE_RADII_KM = [10, 15, 25, 40, 50];
+
+function formatNumber(val) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return "-";
+  return new Intl.NumberFormat("id-ID").format(Math.round(Number(val)));
+}
+
+function DetailBody({
+  location,
+  meta,
+  exposure,
+  exposureLoading,
+  onChangeExposureRadius,
+  onClose,
+  showCloseButton,
+}) {
   const [checkedMap, setCheckedMap] = useState({});
 
   const locationId = location?.id;
@@ -332,6 +353,185 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
             </ul>
           </div>
 
+          {/* Estimasi Keterpaparan Kabupaten Bogor (data-maben) */}
+          {exposure && exposure.available && (
+            <div className="space-y-2.5 rounded-lg bg-rose-50/50 border border-rose-200 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-950">
+                  <Radar className="h-4 w-4 text-rose-700 shrink-0" />
+                  <span>Estimasi Keterpaparan Kab. Bogor</span>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-900">
+                  Radius {exposure.analysis_radius_km} km
+                </span>
+              </div>
+
+              {/* Pemilih Radius Analisis Interaktif */}
+              <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                <span className="text-slate-600 font-medium mr-1">Ubah radius:</span>
+                {EXPOSURE_RADII_KM.map((r) => {
+                  const active = Math.round(Number(exposure.analysis_radius_km)) === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={exposureLoading}
+                      onClick={() => onChangeExposureRadius && onChangeExposureRadius(r)}
+                      className={`px-2 py-0.5 rounded border font-semibold transition-colors ${
+                        active
+                          ? "bg-rose-700 text-white border-rose-700"
+                          : "bg-white text-slate-700 border-slate-300 hover:bg-rose-50"
+                      }`}
+                    >
+                      {r} km
+                    </button>
+                  );
+                })}
+              </div>
+
+              {exposureLoading ? (
+                <div className="text-xs text-slate-600 py-2">
+                  Menghitung ulang keterpaparan spasial Kab. Bogor...
+                </div>
+              ) : exposure.in_bogor_coverage ? (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-white rounded-lg border border-rose-100 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <Users className="h-3 w-3 text-rose-600" />
+                        <span>Penduduk Terpapar</span>
+                      </div>
+                      <div className="mt-0.5 font-extrabold text-slate-950">
+                        {formatNumber(exposure.exposed_population)} jiwa
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        {exposure.population_share_pct}% populasi Kab. Bogor
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg border border-rose-100 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <Building2 className="h-3 w-3 text-indigo-600" />
+                        <span>Bangunan Terpapar</span>
+                      </div>
+                      <div className="mt-0.5 font-extrabold text-slate-950">
+                        {formatNumber(exposure.exposed_buildings)} unit
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        ±{((exposure.exposed_building_area_m2 || 0) / 1_000_000).toFixed(2)} km² tapak
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg border border-rose-100 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <GraduationCap className="h-3 w-3 text-amber-600" />
+                        <span>Sekolah Terpapar</span>
+                      </div>
+                      <div className="mt-0.5 font-extrabold text-slate-950">
+                        {formatNumber(exposure.exposed_facilities?.schools)} sekolah
+                      </div>
+                    </div>
+
+                    <div className="bg-white rounded-lg border border-rose-100 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <Hospital className="h-3 w-3 text-sky-600" />
+                        <span>RS &amp; Pemda</span>
+                      </div>
+                      <div className="mt-0.5 font-extrabold text-slate-950">
+                        {exposure.exposed_facilities?.hospitals ?? 0} RS ·{" "}
+                        {exposure.exposed_facilities?.governments ?? 0} Pemda
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Kecamatan Terdampak Teratas */}
+                  {exposure.affected_districts?.length > 0 && (
+                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1.5">
+                      <div className="text-[11px] font-bold text-slate-800">
+                        Kecamatan Terdampak Teratas (dalam {exposure.analysis_radius_km} km):
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {exposure.affected_districts.slice(0, 5).map((d) => (
+                          <span
+                            key={d.district}
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200"
+                          >
+                            <strong>{d.district}</strong>
+                            <span className="text-slate-500">
+                              ({formatNumber(d.population)} jiwa)
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Rumah Sakit Rujukan Terdekat */}
+                  {exposure.nearest_hospitals?.length > 0 && (
+                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1.5">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-sky-900">
+                        <Hospital className="h-3.5 w-3.5 text-sky-700" />
+                        <span>RS Rujukan Terdekat di Kab. Bogor:</span>
+                      </div>
+                      <ul className="space-y-1 text-[11px] text-slate-700">
+                        {exposure.nearest_hospitals.slice(0, 4).map((h, idx) => (
+                          <li
+                            key={`${h.name}-${idx}`}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate">
+                              <strong className="text-slate-900">{h.name}</strong>{" "}
+                              <span className="text-slate-500">({h.district})</span>
+                            </span>
+                            <span className="font-mono font-semibold text-sky-800 shrink-0">
+                              {h.distance_km} km
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Kantor Pemerintahan Terdekat */}
+                  {exposure.nearest_governments?.length > 0 && (
+                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-slate-800">
+                        <Landmark className="h-3.5 w-3.5 text-slate-600" />
+                        <span>Kantor Pemerintahan Terdekat (Koordinasi):</span>
+                      </div>
+                      <ul className="space-y-0.5 text-[11px] text-slate-700">
+                        {exposure.nearest_governments.slice(0, 2).map((g, idx) => (
+                          <li
+                            key={`${g.name}-${idx}`}
+                            className="flex items-center justify-between gap-2"
+                          >
+                            <span className="truncate">
+                              {g.name}{" "}
+                              <span className="text-slate-500">({g.district})</span>
+                            </span>
+                            <span className="font-mono text-slate-600 shrink-0">
+                              {g.distance_km} km
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-700 bg-white rounded-lg border border-slate-200 p-2.5 leading-relaxed">
+                  {exposure.note ||
+                    `Episenter berada ${exposure.min_distance_to_bogor_km} km dari Kabupaten Bogor (di luar radius analisis).`}
+                </p>
+              )}
+
+              <p className="text-[10px] text-slate-500 italic">
+                * Dihitung dari dataset spasial Kab. Bogor (data-maben) berbasis jarak Haversine
+                dari episenter MAGMA untuk dukungan perencanaan kesiapsiagaan.
+              </p>
+            </div>
+          )}
+
           {/* Checklist Kesiapsiagaan Warga Interaktif (Tersimpan di localStorage) */}
           <div className="space-y-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -412,6 +612,9 @@ function DetailBody({ location, meta, onClose, showCloseButton }) {
 export default function LocationDetailPanel({
   location,
   meta,
+  exposure,
+  exposureLoading,
+  onChangeExposureRadius,
   mobileOpen,
   onCloseMobile,
 }) {
@@ -429,11 +632,14 @@ export default function LocationDetailPanel({
       {/* Desktop: Panel Sisi Kanan */}
       <aside
         aria-label="Panel Detail Kejadian Gempa"
-        className="hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden max-h-[674px]"
+        className="hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden max-h-[710px]"
       >
         <DetailBody
           location={location}
           meta={meta}
+          exposure={exposure}
+          exposureLoading={exposureLoading}
+          onChangeExposureRadius={onChangeExposureRadius}
           onClose={onCloseMobile}
           showCloseButton={false}
         />
@@ -455,6 +661,9 @@ export default function LocationDetailPanel({
             <DetailBody
               location={location}
               meta={meta}
+              exposure={exposure}
+              exposureLoading={exposureLoading}
+              onChangeExposureRadius={onChangeExposureRadius}
               onClose={onCloseMobile}
               showCloseButton
             />

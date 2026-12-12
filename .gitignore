@@ -18,5 +18,5 @@ frontend/dist/
 .DS_Store
 .vscode/
 
-#data ril kepadatan penduduk
-data-maben
+# Data mentah Maben (>100 MB, hasil praproses ringan ada di backend/app/data_bogor/)
+data-maben/
