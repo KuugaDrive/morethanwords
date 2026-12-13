@@ -30,8 +30,10 @@ import MultiHazardCatalogSection from "./components/MultiHazardCatalogSection";
 import EarthquakeTable from "./components/EarthquakeTable";
 import { formatWibTimestamp } from "./utils/formatters";
 
+// Default tab Gempa Bumi: Seluruh Indonesia ("") agar 3 klaster ML + Silhouette/DBI langsung terisi,
+// sementara peta utama & analisis wilayah tetap fokus Kabupaten Bogor.
 const DEFAULT_FILTER = {
-  search: "Bogor",
+  search: "",
   startDate: "",
   endDate: "",
 };
@@ -40,6 +42,7 @@ export default function App() {
   const mapSectionRef = useRef(null);
 
   const [nClusters, setNClusters] = useState(3);
+  const [algorithm, setAlgorithm] = useState("kmeans");
   const [draftSearch, setDraftSearch] = useState(DEFAULT_FILTER.search);
   const [draftStartDate, setDraftStartDate] = useState(DEFAULT_FILTER.startDate);
   const [draftEndDate, setDraftEndDate] = useState(DEFAULT_FILTER.endDate);
@@ -281,7 +284,7 @@ export default function App() {
   }, [handleInspectPoint]);
 
   const loadData = useCallback(
-    async ({ clustersCount, search, startDate, endDate, signal }) => {
+    async ({ clustersCount, algo, search, startDate, endDate, signal }) => {
       setLoading(true);
       setBogorLoading(true);
       setError("");
@@ -289,6 +292,7 @@ export default function App() {
       const [clusterRes, bogorRes] = await Promise.allSettled([
         fetchClusters({
           nClusters: clustersCount,
+          algorithm: algo,
           search,
           startDate,
           endDate,
@@ -337,13 +341,14 @@ export default function App() {
     const controller = new AbortController();
     loadData({
       clustersCount: nClusters,
+      algo: algorithm,
       search: appliedFilter.search,
       startDate: appliedFilter.startDate,
       endDate: appliedFilter.endDate,
       signal: controller.signal,
     });
     return () => controller.abort();
-  }, [nClusters, appliedFilter, loadData]);
+  }, [nClusters, algorithm, appliedFilter, loadData]);
 
   const allRecords = data?.records ?? [];
   const clusterSummary = data?.cluster_summary ?? data?.cluster_profiles ?? [];
@@ -433,6 +438,7 @@ export default function App() {
     } else {
       loadData({
         clustersCount: nClusters,
+        algo: algorithm,
         search: nextSearch,
         startDate: draftStartDate,
         endDate: draftEndDate,
@@ -472,21 +478,26 @@ export default function App() {
     [bogorData, handleInspectPoint, scrollToMap]
   );
 
-  // Klik laporan penyelidikan Gerakan Tanah resmi PVMBG -> baca detail + simulasi radius jika ada koordinat
+  // Klik laporan penyelidikan Gerakan Tanah resmi PVMBG -> baca detail + simulasi radius (GPS atau fallback centroid kecamatan)
   const handleSelectGroundMovement = useCallback(
     (gm) => {
       setSelectedGroundMovement(gm);
       setHazardLayerMode("landslide");
       setSimHazardType("landslide");
       setRightPanelTab("simulate");
-      const lat = Number(gm.latitude);
-      const lon = Number(gm.longitude);
+      const rl = gm.resolved_location;
+      const lat = rl ? Number(rl.lat) : Number(gm.latitude);
+      const lon = rl ? Number(rl.lon) : Number(gm.longitude);
       if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) > 0.1 && Math.abs(lon) > 0.1) {
+        const sourceTag =
+          rl?.source === "centroid_kecamatan"
+            ? `Estimasi centroid Kec. ${rl.district}`
+            : `Koordinat resmi PVMBG`;
         setSimTarget({
           id: gm.id,
-          shortLabel: gm.kecamatan || "Laporan PVMBG",
+          shortLabel: rl?.district || gm.kecamatan || "Laporan PVMBG",
           name: gm.judul,
-          subtitle: `Laporan resmi PVMBG (${gm.local_datetime?.slice(0, 10) || ""})`,
+          subtitle: `${sourceTag} · ${gm.local_datetime?.slice(0, 10) || ""}`,
           lat,
           lon,
           defaultRadiusKm: 10,
@@ -649,6 +660,8 @@ export default function App() {
               locatingGps={locatingGps}
               showEarthquakeOverlay={showEarthquakeOverlay}
               simulationCircle={activeSimulationCircle}
+              volcanoVars={volcanoVars}
+              onSelectVolcanoVar={handleSelectVolcanoVar}
             />
           </div>
 
@@ -767,6 +780,8 @@ export default function App() {
               <ClusterOverview
                 nClusters={nClusters}
                 onChangeClusters={handleChangeClusters}
+                algorithm={algorithm}
+                onChangeAlgorithm={setAlgorithm}
                 search={draftSearch}
                 onChangeSearch={setDraftSearch}
                 appliedSearch={appliedFilter.search}

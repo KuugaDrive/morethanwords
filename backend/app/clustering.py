@@ -2,8 +2,10 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.cluster import AgglomerativeClustering, KMeans
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import davies_bouldin_score, silhouette_score
+from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 
 FEATURE_COLUMNS = ["magnitude", "kedalaman"]
@@ -107,31 +109,94 @@ def _prepare_feature_matrix(records: list[dict[str, Any]]) -> tuple[np.ndarray, 
     return df.to_numpy(dtype=float), missing_count
 
 
+def _fit_cluster_labels(
+    scaled_features: np.ndarray,
+    effective_k: int,
+    algorithm: str,
+) -> tuple[np.ndarray, str]:
+    algo = (algorithm or "kmeans").strip().lower()
+    if effective_k <= 1:
+        return np.zeros(len(scaled_features), dtype=int), "KMeans"
+
+    if algo == "agglomerative":
+        model = AgglomerativeClustering(n_clusters=effective_k)
+        return model.fit_predict(scaled_features), "Agglomerative"
+
+    if algo == "gmm":
+        model = GaussianMixture(
+            n_components=effective_k,
+            random_state=42,
+            n_init=5,
+            reg_covar=1e-4,
+        )
+        return model.fit_predict(scaled_features), "GaussianMixture"
+
+    model = KMeans(n_clusters=effective_k, random_state=42, n_init=10)
+    return model.fit_predict(scaled_features), "KMeans"
+
+
+def _evaluate_model_comparison(
+    scaled_features: np.ndarray,
+    effective_k: int,
+    selected_algo: str,
+) -> list[dict[str, Any]]:
+    """Membandingkan KMeans, Agglomerative, dan GaussianMixture pada dataset yang sama."""
+    n = len(scaled_features)
+    if effective_k < 2 or n <= effective_k:
+        return []
+
+    selected_norm = (selected_algo or "kmeans").strip().lower()
+    candidates = [
+        ("kmeans", "K-Means"),
+        ("agglomerative", "Agglomerative"),
+        ("gmm", "Gaussian Mixture (GMM)"),
+    ]
+    rows: list[dict[str, Any]] = []
+    for key, display_name in candidates:
+        try:
+            labels, _ = _fit_cluster_labels(scaled_features, effective_k, key)
+            uniq = len(set(int(x) for x in labels))
+            if 2 <= uniq < n:
+                sil = round(float(silhouette_score(scaled_features, labels)), 4)
+                dbi = round(float(davies_bouldin_score(scaled_features, labels)), 4)
+            else:
+                sil, dbi = None, None
+        except Exception:
+            sil, dbi = None, None
+        rows.append(
+            {
+                "key": key,
+                "algorithm": display_name,
+                "silhouette_score": sil,
+                "davies_bouldin_index": dbi,
+                "is_selected": key == selected_norm,
+            }
+        )
+    return rows
+
+
 def run_earthquake_clustering(
     records: list[dict[str, Any]],
     n_clusters: int = 3,
+    algorithm: str = "kmeans",
 ) -> dict[str, Any]:
     """
-    Menjalankan unsupervised clustering (StandardScaler + KMeans) pada data gempa bumi
-    menggunakan fitur `magnitude` dan `kedalaman`.
-
-    Pengurutan klaster menggunakan skor bahaya geofisika:
-        hazard_score = scaled_magnitude - 0.6 * scaled_kedalaman
-    sehingga:
-        0 = intensitas permukaan rendah (PROFIL-A)
-        1 = intensitas permukaan menengah (PROFIL-B)
-        2 = intensitas permukaan tinggi / dangkal (PROFIL-C)
+    Menjalankan unsupervised clustering (StandardScaler + KMeans/Agglomerative/GMM)
+    pada data gempa bumi menggunakan fitur `magnitude` dan `kedalaman`, dilengkapi
+    evaluasi Silhouette Score, Davies-Bouldin Index, deteksi anomali (IsolationForest),
+    dan pencarian kejadian serupa (Nearest Neighbors).
 
     Catatan ketat:
     - Seluruh field resmi MAGMA (berpotensi_tsunami, intensitas, rekomendasi, dll.)
       TIDAK pernah diubah atau ditimpa.
-    - Hasil klasterisasi diletakkan terpisah pada objek `preparedness_analysis`.
+    - Hasil analitik diletakkan terpisah pada objek `preparedness_analysis`.
     """
     total_records = len(records)
     if total_records == 0:
         return {
             "model": {
                 "algorithm": "KMeans",
+                "algorithm_key": (algorithm or "kmeans").lower(),
                 "scaler": "StandardScaler",
                 "features": list(FEATURE_COLUMNS),
                 "features_used": list(FEATURE_COLUMNS),
@@ -141,6 +206,9 @@ def run_earthquake_clustering(
                 "total_records": 0,
                 "imputed_missing_values": 0,
                 "silhouette_score": None,
+                "davies_bouldin_index": None,
+                "anomaly_count": 0,
+                "model_comparison": [],
             },
             "cluster_summary": [],
             "cluster_profiles": [],
@@ -157,11 +225,8 @@ def run_earthquake_clustering(
     unique_points = len(np.unique(scaled_features, axis=0))
     effective_k = max(1, min(n_clusters, total_records, unique_points))
 
-    if effective_k == 1:
-        raw_labels = np.zeros(total_records, dtype=int)
-    else:
-        kmeans = KMeans(n_clusters=effective_k, random_state=42, n_init=10)
-        raw_labels = kmeans.fit_predict(scaled_features)
+    algo_key = (algorithm or "kmeans").strip().lower()
+    raw_labels, algo_display = _fit_cluster_labels(scaled_features, effective_k, algo_key)
 
     # Urutkan ID klaster dari skor bahaya geofisika rata-rata terendah (0) ke tertinggi (1, 2)
     cluster_rank_keys: list[tuple[float, float, float, int]] = []
@@ -179,11 +244,32 @@ def run_earthquake_clustering(
     }
     sorted_labels = np.array([label_map[int(lbl)] for lbl in raw_labels], dtype=int)
 
-    # Hitung Silhouette Score jika syarat matematis terpenuhi
+    # Hitung Silhouette Score & Davies-Bouldin Index jika syarat matematis terpenuhi
     unique_label_count = len(set(int(lbl) for lbl in sorted_labels))
     sil_score: float | None = None
+    dbi_score: float | None = None
     if 2 <= unique_label_count < total_records:
         sil_score = round(float(silhouette_score(scaled_features, sorted_labels)), 4)
+        dbi_score = round(float(davies_bouldin_score(scaled_features, sorted_labels)), 4)
+
+    # Komparasi multi-model (KMeans vs Agglomerative vs GMM)
+    model_comparison = _evaluate_model_comparison(scaled_features, effective_k, algo_key)
+
+    # Deteksi anomali geofisika (IsolationForest untuk >= 6 kejadian unik)
+    anomaly_flags = np.zeros(total_records, dtype=bool)
+    if total_records >= 6 and unique_points >= 4:
+        try:
+            iso = IsolationForest(contamination=0.12, random_state=42)
+            preds = iso.fit_predict(scaled_features)
+            anomaly_flags = preds == -1
+        except Exception:
+            anomaly_flags = np.zeros(total_records, dtype=bool)
+
+    # Matriks jarak Euclidean antar-kejadian untuk fitur similar_events (top 3)
+    dist_matrix: np.ndarray | None = None
+    if total_records >= 2:
+        diff = scaled_features[:, None, :] - scaled_features[None, :, :]
+        dist_matrix = np.sqrt(np.sum(diff ** 2, axis=-1))
 
     # Susun output per record tanpa menyentuh field resmi MAGMA sedikit pun
     enriched_records: list[dict[str, Any]] = []
@@ -192,10 +278,33 @@ def run_earthquake_clustering(
         profile_payload = _build_profile_payload(cluster_id)
         record_hazard = round(float(hazard_scores[idx]), 4)
 
+        similar_events: list[dict[str, Any]] = []
+        if dist_matrix is not None:
+            neighbor_order = np.argsort(dist_matrix[idx])
+            for n_idx in neighbor_order:
+                if int(n_idx) == idx:
+                    continue
+                other = records[int(n_idx)]
+                d_val = float(dist_matrix[idx, int(n_idx)])
+                similar_events.append(
+                    {
+                        "id": other.get("id"),
+                        "judul": other.get("judul"),
+                        "lokasi": other.get("lokasi"),
+                        "magnitude": other.get("magnitude"),
+                        "kedalaman": other.get("kedalaman"),
+                        "similarity_score": round(1.0 / (1.0 + d_val), 3),
+                    }
+                )
+                if len(similar_events) >= 3:
+                    break
+
         record_copy = dict(original_record)
         record_copy["preparedness_analysis"] = {
             "cluster_id": cluster_id,
             "hazard_score": record_hazard,
+            "is_anomaly": bool(anomaly_flags[idx]),
+            "similar_events": similar_events,
             **profile_payload,
         }
         enriched_records.append(record_copy)
@@ -220,7 +329,8 @@ def run_earthquake_clustering(
 
     return {
         "model": {
-            "algorithm": "KMeans",
+            "algorithm": algo_display,
+            "algorithm_key": algo_key,
             "scaler": "StandardScaler",
             "features": list(FEATURE_COLUMNS),
             "features_used": list(FEATURE_COLUMNS),
@@ -230,6 +340,9 @@ def run_earthquake_clustering(
             "total_records": total_records,
             "imputed_missing_values": missing_count,
             "silhouette_score": sil_score,
+            "davies_bouldin_index": dbi_score,
+            "anomaly_count": int(np.sum(anomaly_flags)),
+            "model_comparison": model_comparison,
         },
         "cluster_summary": cluster_summary,
         "cluster_profiles": cluster_summary,

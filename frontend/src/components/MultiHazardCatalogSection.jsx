@@ -212,11 +212,18 @@ export default function MultiHazardCatalogSection({
                         </td>
                         <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                           {pop ? (
-                            <span className="font-semibold text-emerald-800">
-                              ±{formatNumber(pop)} jiwa
-                            </span>
+                            <div className="inline-flex flex-col items-end">
+                              <span className="font-semibold text-emerald-800">
+                                ±{formatNumber(pop)} jiwa
+                              </span>
+                              {gm.resolved_location?.source === "centroid_kecamatan" && (
+                                <span className="text-[10px] text-zinc-500">
+                                  est. centroid Kec. {gm.resolved_location.district}
+                                </span>
+                              )}
+                            </div>
                           ) : (
-                            <span className="text-zinc-400">Tanpa koordinat</span>
+                            <span className="text-zinc-400">Luar Kab. Bogor</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-right text-zinc-400">

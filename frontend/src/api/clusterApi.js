@@ -25,6 +25,7 @@ async function parseErrorDetail(response) {
  */
 export async function fetchClusters({
   nClusters = 3,
+  algorithm = "kmeans",
   search,
   startDate,
   endDate,
@@ -34,6 +35,7 @@ export async function fetchClusters({
   const safeClusters = Number(nClusters) === 2 ? 2 : 3;
   const params = new URLSearchParams({
     n_clusters: String(safeClusters),
+    algorithm: algorithm || "kmeans",
   });
 
   if (search !== undefined && search !== null) {

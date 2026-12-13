@@ -101,6 +101,7 @@ export default function MultiHazardSimulator({
 }) {
   const [checkedMap, setCheckedMap] = useState({});
   const [expandGmText, setExpandGmText] = useState(false);
+  const [photoErrorKey, setPhotoErrorKey] = useState("");
 
   const checklistItems = useMemo(
     () => CHECKLIST_BY_HAZARD[simHazardType] || [],
@@ -297,6 +298,26 @@ export default function MultiHazardSimulator({
                   </span>
                 </div>
 
+                {activeVolcanoVar.laporan_terakhir?.visual_foto &&
+                  photoErrorKey !== activeVolcanoVar.laporan_terakhir.visual_foto && (
+                    <figure className="rounded-md overflow-hidden border border-zinc-200 bg-zinc-100">
+                      <img
+                        src={activeVolcanoVar.laporan_terakhir.visual_foto}
+                        alt={`Pengamatan visual G. ${activeVolcanoVar.gunung_api?.nama} — PVMBG`}
+                        loading="lazy"
+                        onError={() =>
+                          setPhotoErrorKey(
+                            activeVolcanoVar.laporan_terakhir.visual_foto
+                          )
+                        }
+                        className="w-full h-36 object-cover"
+                      />
+                      <figcaption className="px-2 py-1 text-[10px] text-zinc-500 bg-white border-t border-zinc-200">
+                        Foto pengamatan visual resmi PVMBG ({activeVolcanoVar.laporan_terakhir?.tanggal})
+                      </figcaption>
+                    </figure>
+                  )}
+
                 {activeVolcanoVar.laporan_terakhir?.visual_deskripsi && (
                   <div className="rounded bg-white border border-zinc-200 p-2 text-zinc-700 leading-relaxed">
                     <strong className="text-zinc-900">Visual:</strong>{" "}
@@ -375,6 +396,29 @@ export default function MultiHazardSimulator({
                     ? ` · Kec. ${selectedGroundMovement.kecamatan}`
                     : ""}
                 </div>
+
+                {!groundMovementDetailLoading &&
+                  (() => {
+                    const gmPhoto =
+                      groundMovementDetail?.laporan?.foto_kejadian?.[0] ||
+                      selectedGroundMovement?.thumbnail ||
+                      null;
+                    if (!gmPhoto || photoErrorKey === gmPhoto) return null;
+                    return (
+                      <figure className="rounded-md overflow-hidden border border-zinc-200 bg-zinc-100">
+                        <img
+                          src={gmPhoto}
+                          alt={`Dokumentasi lapangan ${selectedGroundMovement.judul}`}
+                          loading="lazy"
+                          onError={() => setPhotoErrorKey(gmPhoto)}
+                          className="w-full h-36 object-cover"
+                        />
+                        <figcaption className="px-2 py-1 text-[10px] text-zinc-500 bg-white border-t border-zinc-200">
+                          Dokumentasi lapangan resmi PVMBG
+                        </figcaption>
+                      </figure>
+                    );
+                  })()}
 
                 {groundMovementDetailLoading ? (
                   <div className="flex items-center gap-1.5 text-zinc-600 py-1">

@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Building2,
   Cpu,
+  Download,
   Filter,
   Flame,
   GraduationCap,
@@ -119,38 +120,91 @@ export default function BogorDeepDiveSection({
       ? Number(model.silhouette_score)
       : null;
 
+  const dbiScore =
+    model?.davies_bouldin_index !== null &&
+    model?.davies_bouldin_index !== undefined
+      ? Number(model.davies_bouldin_index)
+      : null;
+
+  const handleExportCsv = () => {
+    if (!districtSummary || districtSummary.length === 0) return;
+    const headers = [
+      "Kecamatan",
+      "Zonasi_Bahaya_PVMBG",
+      "Penduduk_Jiwa",
+      "Bangunan_Unit",
+      "Sekolah",
+      "Rumah_Sakit",
+      "Rata_Jarak_RS_km",
+      "Grid_Prioritas_Tinggi",
+      "Total_Grid",
+      "Grid_Longsor_Tinggi",
+      "Grid_KRB_Gunung_Api",
+      "Grid_KRB_Gempa_Tinggi",
+    ];
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = districtSummary.map((d) =>
+      [
+        d.district,
+        (d.pvmbg_hazard_tags || []).join("; "),
+        d.population,
+        d.buildings,
+        d.schools,
+        d.hospitals,
+        d.avg_nearest_hospital_km,
+        d.high_priority_cells,
+        d.cell_count,
+        d.high_gm_cells || 0,
+        d.volcano_krb_cells || 0,
+        d.high_eq_krb_cells || 0,
+      ]
+        .map(esc)
+        .join(",")
+    );
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "geocluster-id-prioritas-kecamatan-bogor.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <section
       aria-label="Studi Kasus Deep-Dive Kabupaten Bogor"
       className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden"
     >
-      {/* Header Civic-Tech Solid Netral */}
-      <div className="px-4 sm:px-5 py-4 bg-zinc-950 text-white border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+      {/* Header Minimalis Editorial selaras dengan Navbar */}
+      <div className="px-4 sm:px-5 py-4 bg-white border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
-            <Layers className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+            <Layers className="h-3.5 w-3.5 text-zinc-600" />
             <span>Analisis Wilayah · Multi-Bahaya PVMBG × Keterpaparan Kab. Bogor</span>
           </div>
-          <h2 className="text-base sm:text-lg font-bold tracking-tight text-white tabular-nums">
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-zinc-950 tabular-nums">
             Klasterisasi Zona Kesiapsiagaan Multi-Bencana Kabupaten Bogor ({formatNumber(model?.total_zones)} Grid ~2 km)
           </h2>
-          <p className="text-xs text-zinc-400 max-w-3xl leading-relaxed">
-            Menggabungkan <strong className="text-zinc-200">Zonasi Multi-Bahaya Resmi PVMBG</strong>{" "}
+          <p className="text-xs text-zinc-600 max-w-3xl leading-relaxed">
+            Menggabungkan <strong className="font-semibold text-zinc-900">Zonasi Multi-Bahaya Resmi PVMBG</strong>{" "}
             (Gerakan Tanah/Longsor, KRB Gunung Salak &amp; Gede, KRB Gempabumi) dengan keterpaparan{" "}
-            <strong className="text-zinc-200 tabular-nums">{formatNumber(model?.total_zones)} zona spasial</strong>{" "}
+            <strong className="font-semibold text-zinc-900 tabular-nums">{formatNumber(model?.total_zones)} zona spasial</strong>{" "}
             Kabupaten Bogor (penduduk, bangunan, fasilitas publik &amp; jarak RS rujukan).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {onChangeClusters && (
-            <label className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200 font-medium">
-              <span className="text-zinc-400">Klaster:</span>
+            <label className="inline-flex items-center gap-1.5 rounded-md bg-zinc-50 border border-zinc-300 px-2.5 py-1.5 text-xs text-zinc-700 font-medium">
+              <span className="text-zinc-500">Klaster:</span>
               <select
                 aria-label="Jumlah klaster zona Kabupaten Bogor"
                 value={nClusters}
                 onChange={(e) => onChangeClusters(Number(e.target.value))}
-                className="bg-zinc-950 text-white font-semibold rounded px-1.5 py-0.5 border border-zinc-700 focus:outline-none"
+                className="bg-transparent text-zinc-950 font-semibold focus:outline-none cursor-pointer"
               >
                 <option value={2}>2 Zona</option>
                 <option value={3}>3 Zona</option>
@@ -159,11 +213,20 @@ export default function BogorDeepDiveSection({
           )}
           <button
             type="button"
+            onClick={handleExportCsv}
+            title="Unduh tabel peringkat 41 kecamatan dalam format CSV"
+            className="inline-flex items-center gap-1.5 rounded-md border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs px-3 py-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <Download className="h-3.5 w-3.5 text-zinc-600" />
+            <span>Unduh CSV</span>
+          </button>
+          <button
+            type="button"
             onClick={onFocusBogorMap}
-            className="inline-flex items-center gap-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs px-3 py-1.5 transition-colors shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 text-white font-semibold text-xs px-3 py-1.5 transition-colors cursor-pointer shrink-0"
           >
             <MapPin className="h-3.5 w-3.5" />
-            <span>Fokus Peta Bogor</span>
+            <span>Fokus Peta</span>
           </button>
         </div>
       </div>
@@ -225,8 +288,8 @@ export default function BogorDeepDiveSection({
               </span>
             </div>
             <div className="text-[11px] text-zinc-500 mt-0.5">
-              {silScore !== null ? describeSilhouetteScore(silScore) : "KMeans"} ·{" "}
-              {model?.features?.length || 4} fitur
+              {silScore !== null ? describeSilhouetteScore(silScore) : "KMeans"}
+              {dbiScore !== null ? ` · DBI ${dbiScore.toFixed(3)}` : ""}
             </div>
           </div>
         </div>

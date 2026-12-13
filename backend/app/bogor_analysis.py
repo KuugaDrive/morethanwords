@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import davies_bouldin_score, silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 DATA_DIR = Path(__file__).resolve().parent / "data_bogor"
@@ -170,6 +170,22 @@ class BogorDataset:
 
         self.total_population = float(self.summary.get("totals", {}).get("population", 0))
         self.total_buildings = int(self.summary.get("totals", {}).get("buildings", 0))
+
+        # Precompute centroid per kecamatan Kab. Bogor untuk fallback geocoding laporan PVMBG
+        dist_coords: dict[str, list[tuple[float, float]]] = {}
+        for c in self.cells:
+            dname = str(c.get("district") or "").strip()
+            if dname:
+                dist_coords.setdefault(dname, []).append((float(c["lat"]), float(c["lon"])))
+        self.district_centroids: dict[str, dict[str, Any]] = {}
+        for dname, pts in dist_coords.items():
+            avg_lat = sum(p[0] for p in pts) / len(pts)
+            avg_lon = sum(p[1] for p in pts) / len(pts)
+            self.district_centroids[dname.lower()] = {
+                "district": dname,
+                "lat": round(avg_lat, 5),
+                "lon": round(avg_lon, 5),
+            }
 
 
 @lru_cache(maxsize=1)
@@ -548,6 +564,7 @@ def run_bogor_zone_clustering(
     sorted_labels = np.array([label_map[int(lbl)] for lbl in raw_labels], dtype=int)
 
     sil_score = round(float(silhouette_score(X_scaled, sorted_labels)), 4)
+    dbi_score = round(float(davies_bouldin_score(X_scaled, sorted_labels)), 4)
 
     # Susun ringkasan per klaster zona
     zone_clusters: list[dict[str, Any]] = []
@@ -738,6 +755,7 @@ def run_bogor_zone_clustering(
             "feature_labels": feature_labels,
             "priority_formula": priority_formula,
             "silhouette_score": sil_score,
+            "davies_bouldin_index": dbi_score,
             "magma_earthquakes_integrated": used_eq_count,
             "seismic_feature_active": include_seismic,
             "pvmbg_multihazard_active": include_pvmbg,
@@ -770,3 +788,34 @@ def lookup_nearest_bogor_cell(lat: float, lon: float) -> dict[str, Any] | None:
         "nearest_hospital_km": cell["nearest_hospital_km"],
         "nearest_hospital_name": cell["nearest_hospital_name"],
     }
+
+
+def resolve_bogor_district_centroid(
+    kecamatan: str | None = None,
+    judul: str | None = None,
+) -> dict[str, Any] | None:
+    """
+    Mencocokkan nama kecamatan Kab. Bogor (dari field kecamatan atau judul laporan PVMBG)
+    ke centroid grid kecamatan sebagai fallback koordinat tanpa mengubah data resmi MAGMA.
+    """
+    ds = get_bogor_dataset()
+    if not ds.available or not getattr(ds, "district_centroids", None):
+        return None
+
+    kec_clean = (kecamatan or "").strip().lower()
+    if kec_clean and kec_clean in ds.district_centroids:
+        hit = ds.district_centroids[kec_clean]
+        return {**hit, "source": "centroid_kecamatan"}
+
+    haystack = f"{kecamatan or ''} {judul or ''}".lower()
+    # Pastikan judul/teks memang menyebut Bogor agar tidak salah cocok kecamatan luar Bogor
+    if "bogor" not in haystack and not kec_clean:
+        return None
+
+    # Urutkan nama kecamatan terpanjang dulu (mis. 'babakan madang' sebelum 'madang')
+    for key in sorted(ds.district_centroids.keys(), key=len, reverse=True):
+        if key in haystack:
+            hit = ds.district_centroids[key]
+            return {**hit, "source": "centroid_kecamatan"}
+
+    return None

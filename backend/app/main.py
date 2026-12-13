@@ -9,6 +9,7 @@ from app.bogor_analysis import (
     compute_earthquake_exposure,
     get_bogor_dataset,
     lookup_nearest_bogor_cell,
+    resolve_bogor_district_centroid,
     run_bogor_zone_clustering,
 )
 from app.clustering import run_earthquake_clustering
@@ -181,6 +182,11 @@ async def get_earthquake_clusters(
         le=100.0,
         description="Radius analisis keterpaparan Kab. Bogor (km). Kosong = adaptif sesuai magnitudo.",
     ),
+    algorithm: str = Query(
+        default="kmeans",
+        pattern="^(kmeans|gmm|agglomerative)$",
+        description="Algoritma klasterisasi ML: kmeans, gmm, atau agglomerative.",
+    ),
 ):
     """Menjalankan unsupervised clustering K-Means untuk profil kesiapsiagaan gempa bumi."""
     resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
@@ -209,6 +215,7 @@ async def get_earthquake_clusters(
     clustering_result = run_earthquake_clustering(
         records=records,
         n_clusters=n_clusters,
+        algorithm=algorithm,
     )
 
     records_with_exposure = attach_bogor_exposure_to_records(
@@ -405,13 +412,32 @@ async def get_ground_movement_reports(
             lat_f, lon_f = None, None
 
         if lat_f and lon_f and abs(lat_f) > 0.1 and abs(lon_f) > 0.1:
+            item["resolved_location"] = {
+                "lat": lat_f,
+                "lon": lon_f,
+                "district": rec.get("kecamatan"),
+                "source": "gps_magma",
+            }
             item["bogor_exposure"] = compute_earthquake_exposure(
                 lat=lat_f,
                 lon=lon_f,
                 radius_km=10.0,
             )
         else:
-            item["bogor_exposure"] = None
+            fallback = resolve_bogor_district_centroid(
+                kecamatan=rec.get("kecamatan"),
+                judul=rec.get("judul"),
+            )
+            if fallback:
+                item["resolved_location"] = fallback
+                item["bogor_exposure"] = compute_earthquake_exposure(
+                    lat=fallback["lat"],
+                    lon=fallback["lon"],
+                    radius_km=10.0,
+                )
+            else:
+                item["resolved_location"] = None
+                item["bogor_exposure"] = None
         enriched_records.append(item)
 
     return {

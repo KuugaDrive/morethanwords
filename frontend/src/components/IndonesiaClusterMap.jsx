@@ -212,7 +212,7 @@ function MapFlyToPoint({ point }) {
 function MapViewportController({
   records,
   hasBogorData,
-  appliedSearch,
+  showEarthquakeOverlay,
   focusBogorTick,
   selectedDistrictZones,
 }) {
@@ -232,12 +232,8 @@ function MapViewportController({
   }, [map, focusBogorTick, selectedDistrictZones]);
 
   useEffect(() => {
-    const isBogorSearch =
-      typeof appliedSearch === "string" &&
-      appliedSearch.toLowerCase().includes("bogor");
-
-    // Jika fokus awal Kab. Bogor, tampilkan seluruh poligon 812 grid Kab. Bogor dengan nyaman
-    if (hasBogorData && isBogorSearch) {
+    // Default utama selalu fokus pada poligon 812 grid Kab. Bogor
+    if (hasBogorData && !showEarthquakeOverlay) {
       map.setView(BOGOR_CENTER, BOGOR_ZOOM, { animate: true });
       return;
     }
@@ -268,7 +264,7 @@ function MapViewportController({
       maxZoom: 10,
       animate: true,
     });
-  }, [map, records, hasBogorData, appliedSearch]);
+  }, [map, records, hasBogorData, showEarthquakeOverlay]);
 
   return null;
 }
@@ -293,6 +289,8 @@ export default function IndonesiaClusterMap({
   locatingGps,
   showEarthquakeOverlay = false,
   simulationCircle = null,
+  volcanoVars = [],
+  onSelectVolcanoVar,
 }) {
   const [showBoundary, setShowBoundary] = useState(true);
   const [showBogorZones, setShowBogorZones] = useState(true);
@@ -547,7 +545,7 @@ export default function IndonesiaClusterMap({
           <MapViewportController
             records={plottableRecords}
             hasBogorData={hasBogorData}
-            appliedSearch={appliedSearch}
+            showEarthquakeOverlay={showEarthquakeOverlay}
             focusBogorTick={focusBogorTick}
             selectedDistrictZones={selectedDistrictZones}
           />
@@ -710,6 +708,51 @@ export default function IndonesiaClusterMap({
                 </Tooltip>
               </CircleMarker>
             ))}
+
+          {/* Layer 3c: Marker Puncak Gunung Api Aktif Perbatasan Kab. Bogor (G. Salak & G. Gede) */}
+          {hazardLayerMode === "volcano" &&
+            volcanoVars
+              .filter((v) => v.is_bogor_border)
+              .map((v) => {
+                const ga = v.gunung_api || {};
+                const lt = v.laporan_terakhir || {};
+                const lat = Number(ga.koordinat?.latitude);
+                const lon = Number(ga.koordinat?.longitude);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+                return (
+                  <CircleMarker
+                    key={ga.code}
+                    center={[lat, lon]}
+                    radius={9}
+                    pathOptions={{
+                      color: "#ffffff",
+                      weight: 2.5,
+                      fillColor: "#b91c1c",
+                      fillOpacity: 0.95,
+                    }}
+                    eventHandlers={{
+                      click: (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        onSelectVolcanoVar?.(v);
+                      },
+                    }}
+                  >
+                    <Tooltip direction="top" offset={[0, -8]} opacity={0.98}>
+                      <div className="text-xs text-zinc-900 space-y-0.5 min-w-[180px]">
+                        <div className="font-bold text-red-800">
+                          Puncak G. {ga.nama} ({ga.elevation} mdpl)
+                        </div>
+                        <div className="text-[11px] font-semibold text-zinc-800">
+                          Status PVMBG: {ga.status_label}
+                        </div>
+                        <div className="text-[10px] text-zinc-500 tabular-nums">
+                          VAR Terbaru: {lt.tanggal || "-"} · Klik untuk simulasi
+                        </div>
+                      </div>
+                    </Tooltip>
+                  </CircleMarker>
+                );
+              })}
 
           {/* Layer 4a: Lingkaran Radius Simulasi Multi-Bencana (Longsor / Gunung Api) */}
           {simulationCircle &&
