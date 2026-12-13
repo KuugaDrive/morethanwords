@@ -81,7 +81,7 @@ export default function ClusterOverview({
     <section aria-label="Kontrol ML dan Ringkasan Klaster" className="space-y-4">
       {/* Baris Kontrol Wilayah/Periode/ML + Transparansi Model */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Panel 1: Bar Kontrol Sejajar Rapi */}
+        {/* Bar kontrol filter & model */}
         <form
           onSubmit={handleSubmit}
           className="lg:col-span-6 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(9,9,11,0.05)] flex flex-col justify-between gap-3.5"

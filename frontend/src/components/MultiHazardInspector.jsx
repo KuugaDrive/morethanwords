@@ -374,7 +374,7 @@ export default function MultiHazardInspector({
               </div>
             </div>
 
-            {/* Keterpaparan Grid data-maben Kab. Bogor (bersih, tanpa kotak pastel hijau) */}
+            {/* Ringkasan keterpaparan grid Kab. Bogor */}
             {bogorExp && (
               <div className="pt-3 border-t border-zinc-200 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -428,7 +428,7 @@ export default function MultiHazardInspector({
               </div>
             )}
 
-            {/* Checklist Kesiapsiagaan Adaptif Multi-Bencana (tanpa nested card) */}
+            {/* Checklist kesiapsiagaan multi-bencana */}
             {checklistItems.length > 0 && (
               <div className="pt-3 border-t border-zinc-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">

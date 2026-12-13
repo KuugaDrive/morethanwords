@@ -178,7 +178,7 @@ export default function BogorDeepDiveSection({
       aria-label="Studi Kasus Deep-Dive Kabupaten Bogor"
       className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden"
     >
-      {/* Header Minimalis Editorial selaras dengan Navbar */}
+      {/* Header ringkasan Kabupaten Bogor */}
       <div className="px-4 sm:px-5 py-4 bg-white border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
@@ -294,7 +294,7 @@ export default function BogorDeepDiveSection({
           </div>
         </div>
 
-        {/* Ringkasan 3 Layer Multi-Bahaya Geologi Resmi PVMBG (editorial flat, tanpa nested pastel card) */}
+        {/* Ringkasan 3 layer multi-bahaya PVMBG */}
         {pvmbgStats && (
           <div className="pt-4 border-t border-zinc-100 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">

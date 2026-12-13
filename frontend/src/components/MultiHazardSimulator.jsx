@@ -676,7 +676,7 @@ export default function MultiHazardSimulator({
             )}
           </div>
 
-          {/* Checklist Kesiapsiagaan Khusus Bencana (bersih tanpa kotak pastel hijau) */}
+          {/* Checklist kesiapsiagaan berdasarkan jenis bahaya */}
           {checklistItems.length > 0 && (
             <div className="pt-3 border-t border-zinc-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">

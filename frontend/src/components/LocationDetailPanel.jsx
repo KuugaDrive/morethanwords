@@ -359,7 +359,7 @@ function DetailBody({
             </p>
           </div>
 
-          {/* Fokus Edukasi (tanpa kotak berlapis) */}
+          {/* Fokus edukasi */}
           <div className="space-y-1.5 pt-3 border-t border-zinc-100">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               <BookOpen className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
@@ -372,7 +372,7 @@ function DetailBody({
             </ul>
           </div>
 
-          {/* Kejadian Serupa (Similar Events — tanpa kotak berlapis) */}
+          {/* Kejadian serupa (NearestNeighbors) */}
           {Array.isArray(similarEvents) && similarEvents.length > 0 && (
             <div className="space-y-2 pt-3 border-t border-zinc-100">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-500">
@@ -407,7 +407,7 @@ function DetailBody({
             </div>
           )}
 
-          {/* Estimasi Keterpaparan Kabupaten Bogor (garis pemisah bersih, ikon netral) */}
+          {/* Estimasi keterpaparan Kabupaten Bogor */}
           {exposure && exposure.available && (
             <div className="space-y-2.5 pt-3 border-t border-zinc-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -577,7 +577,7 @@ function DetailBody({
             </div>
           )}
 
-          {/* Checklist Kesiapsiagaan Warga (bersih tanpa kotak pastel berlapis) */}
+          {/* Checklist kesiapsiagaan warga */}
           <div className="space-y-2.5 pt-3 border-t border-zinc-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">

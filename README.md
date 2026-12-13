@@ -1,0 +1,144 @@
+# GeoCluster-ID
+
+Dashboard pemetaan multi-bahaya geologi dan analisis kesiapsiagaan wilayah berbasis **MAGMA Indonesia Open API v2 (PVMBG)**, dengan studi kasus mendalam pada **Kabupaten Bogor** (41 kecamatan, ~5,5 juta jiwa, dipetakan ke 812 sel grid ~2x2 km).
+
+Demo live: https://geocluster-budiluhur.online
+
+---
+
+## Latar Belakang
+
+Kabupaten Bogor berada di antara dua gunung api aktif (Gunung Salak dan Gunung Gede) sekaligus memiliki kontur berbukit yang sangat rawan gerakan tanah. Di sisi lain, saat mengecek data MAGMA API v2 untuk kata kunci `"Bogor"`, kajian gempa bumi yang tercatat hanya 1 kejadian (tahun 2017), sementara laporan gerakan tanah, zonasi kerentanan, dan aktivitas gunung api di sekitarnya jauh lebih sering relevan bagi warga maupun pemerintah daerah.
+
+Karena itu, GeoCluster-ID dibangun sebagai sistem **multi-bencana** yang menggabungkan:
+
+1. **Data bahaya resmi PVMBG (MAGMA Open API v2)**: Geohazard Location Awareness, layer peta WMS Jawa Barat (`stakeholder_pvmbg:Jabar_Zonasi`), laporan tanggapan gerakan tanah, laporan aktivitas gunung api (VAR), dan kajian gempa bumi nasional.
+2. **Data keterpaparan spasial Kabupaten Bogor**: populasi, jumlah bangunan, sekolah, rumah sakit, dan kantor pemda yang dipraproses menjadi 812 sel grid ringan agar cepat dirender di browser.
+3. **Analitik Machine Learning**: pengelompokan profil risiko menggunakan K-Means, Agglomerative Clustering, dan Gaussian Mixture (dievaluasi dengan *Silhouette Score* dan *Davies-Bouldin Index*), deteksi anomali (*Isolation Forest*), serta pencarian kejadian serupa (*Nearest Neighbors*).
+
+---
+
+## Fitur Utama
+
+- **Peta Interaktif Multi-Bahaya (Leaflet + OpenStreetMap + WMS PVMBG)**
+  - 4 mode layer pada 812 grid Kab. Bogor: Klaster Multi-Bahaya, Gerakan Tanah, KRB Gunung Api (Salak & Gede), dan KRB Gempabumi.
+  - Overlay opsional: raster WMS resmi PVMBG Jawa Barat, batas kabupaten, marker RS, kantor pemda, serta puncak G. Salak & G. Gede.
+  - Klik titik mana saja di peta (atau gunakan tombol *Cek Lokasi Saya* via GPS) untuk membaca zonasi bahaya geologi secara langsung dari Geospatial API PVMBG.
+- **Simulasi Dampak Multi-Bencana**
+  - Menghitung estimasi penduduk, bangunan, sekolah, rumah sakit, dan kantor pemerintahan dalam radius tertentu (km) untuk skenario longsor, erupsi G. Salak / G. Gede, dan gempa bumi, disertai checklist kesiapsiagaan yang menyesuaikan jenis bahayanya.
+- **Analisis 41 Kecamatan Kab. Bogor & Ekspor CSV**
+  - Peringkat kesiapsiagaan kecamatan berdasarkan gabungan bahaya PVMBG dan keterpaparan penduduk/fasilitas, lengkap dengan filter cepat per ancaman dan unduh CSV.
+- **Katalog Multi-Bencana & Evaluasi Model ML**
+  - Tab **Gerakan Tanah**: daftar laporan tanggapan PVMBG (dengan fallback koordinat centroid kecamatan jika GPS lapangan kosong di API) + 68 zona rawan tinggi Kab. Bogor.
+  - Tab **Gunung Api**: laporan VAR resmi PVMBG (termasuk foto visual G. Salak & G. Gede) + 21 zona KRB Kab. Bogor.
+  - Tab **Gempa Bumi**: filter kajian gempa MAGMA, perbandingan 3 algoritma klastering (*K-Means*, *Agglomerative*, *GMM*), penanda anomali, dan pemisahan tegas antara **Bagian A (Data Resmi MAGMA)** dan **Bagian B (Analitik GeoCluster-ID)**.
+
+---
+
+## Arsitektur Sistem
+
+```
+Browser (React + Vite + Tailwind + Leaflet)
+   |
+   |  HTTP /api/* (Nginx reverse proxy di container frontend)
+   v
+FastAPI Backend (backend/app)
+   |-- Scikit-Learn (KMeans, Agglomerative, GMM, IsolationForest, NearestNeighbors)
+   |-- Data Grid Bogor praproses (backend/app/data_bogor/*.json & .geojson)
+   |-- Valkey 8 AOF (cache Bearer Token + cache respons API, TTL 300 dtk)
+   v
+MAGMA Indonesia Open API v2 (https://vsi.esdm.go.id/data)
+```
+
+### Endpoint MAGMA Open API v2 yang Digunakan
+
+| Domain | Endpoint MAGMA v2 | Autentikasi |
+| :--- | :--- | :--- |
+| Autentikasi | `POST /api/login/stakeholder` | `app_id` & `secret_key` (disimpan di Valkey AOF) |
+| Geohazard Location | `GET /api/public/geohazard/my-location` | Publik |
+| Layer Peta WMS | `GET /api/public/geohazard/map-layer/wms` | Publik (`stakeholder_pvmbg:Jabar_Zonasi`) |
+| Gerakan Tanah | `GET /api/v2/ground-movement/filter` & `/{id}` | Bearer Token |
+| Gunung Api (VAR) | `GET /api/v2/volcano/var` | Bearer Token |
+| Gempa Bumi | `GET /api/v2/earthquake-tsunami/filter` | Bearer Token |
+
+### Endpoint Backend Lokal (`backend/app/main.py`)
+
+- `GET /health` — cek status backend, Valkey, dan mode data.
+- `GET /api/v1/clusters` — klasterisasi kajian gempa MAGMA (mendukung `algorithm`, `n_clusters`, `search`, `start_date`, `end_date`).
+- `GET /api/v1/bogor/deep-dive` — analisis 812 grid dan 41 kecamatan Kab. Bogor.
+- `GET /api/v1/bogor/exposure` — kalkulasi keterpaparan dalam radius `lat`, `lon`, `radius_km`.
+- `GET /api/v1/geohazard/location` — proxy + cache untuk Geohazard Location Awareness PVMBG.
+- `GET /api/v1/ground-movement` & `GET /api/v1/ground-movement/{report_id}` — daftar dan detail laporan gerakan tanah.
+- `GET /api/v1/volcanoes/var` — laporan aktivitas gunung api (default lingkup Bogor/Jabar/Selat Sunda).
+
+---
+
+## Cara Menjalankan Secara Lokal
+
+Prasyarat: Docker dan Docker Compose sudah terpasang.
+
+1. Salin berkas contoh environment:
+   ```bash
+   cp env.example .env
+   ```
+2. Atur konfigurasi di `.env`:
+   - Untuk **mode live MAGMA API v2**, ubah `USE_MOCK_DATA=false` lalu isi `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY`.
+   - Untuk **uji coba lokal tanpa kredensial**, biarkan `USE_MOCK_DATA=true`.
+3. Jalankan seluruh layanan (Valkey, FastAPI backend, dan frontend Nginx):
+   ```bash
+   docker compose up -d --build
+   ```
+4. Buka di browser:
+   - Aplikasi web: `http://localhost:5173`
+   - Dokumentasi API (Swagger): `http://localhost:8000/docs`
+
+### Praproses Data Bogor (Opsional)
+
+Hasil praproses ringan sudah tersedia di `backend/app/data_bogor/`, sehingga repo ini langsung bisa dijalankan tanpa mengunduh file mentah (`data-maben/` > 100 MB). Jika ingin membangun ulang dari data mentah:
+
+```bash
+node scripts/preprocess_bogor.mjs
+python3 scripts/enrich_bogor_pvmbg.py
+```
+
+---
+
+## Struktur Direktori
+
+```
+.
+├── backend/
+│   ├── app/
+│   │   ├── main.py             # Entrypoint FastAPI & routing API
+│   │   ├── magma_client.py     # Klien MAGMA API v2 + Valkey cache & token reuse
+│   │   ├── clustering.py       # KMeans, Agglomerative, GMM, IsolationForest, NN
+│   │   ├── bogor_analysis.py   # Analisis 812 grid, radius exposure & centroid kecamatan
+│   │   ├── config.py           # Pembacaan variabel environment
+│   │   └── data_bogor/         # Data grid, fasilitas, dan batas Kab. Bogor
+│   ├── Dockerfile
+│   └── requirements.txt
+├── frontend/
+│   ├── public/favicon.svg
+│   ├── src/
+│   │   ├── api/clusterApi.js
+│   │   ├── components/         # Peta, inspektor, simulator, katalog & tabel
+│   │   ├── utils/formatters.js
+│   │   └── App.jsx
+│   ├── Dockerfile              # Multi-stage build (Vite -> Nginx)
+│   ├── nginx.conf              # Static hosting + proxy /api & /health ke backend
+│   └── vite.config.js
+├── scripts/
+│   ├── preprocess_bogor.mjs    # Agregasi shapefile/GeoJSON maben ke 812 sel grid
+│   └── enrich_bogor_pvmbg.py   # Pengayaan zonasi bahaya tiap grid via API PVMBG
+├── docker-compose.yml
+└── env.example
+```
+
+---
+
+## Kepatuhan Data & Disclaimer
+
+- **Bukan kanal peringatan resmi PVMBG.** Seluruh status resmi aktivitas gunung api, gerakan tanah, dan kajian gempa tetap mengacu pada **MAGMA Indonesia, PVMBG** (`https://magma.esdm.go.id`).
+- Data resmi MAGMA ditampilkan tanpa memodifikasi isi aslinya dan dipisahkan dari hasil klasterisasi/simulasi analitik GeoCluster-ID.
+- Seluruh permintaan ke MAGMA API melewati backend dengan cache Valkey (TTL default 300 detik, token Bearer disimpan persisten via AOF, tanpa *auto-polling*) untuk menghormati batas *rate limit* PVMBG (1 login/jam, 60 req/menit, 5.000 req/hari).
+- Aplikasi ini tidak menggunakan logo resmi PVMBG, Badan Geologi, maupun Kementerian ESDM.

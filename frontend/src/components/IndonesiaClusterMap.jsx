@@ -441,7 +441,7 @@ export default function IndonesiaClusterMap({
           </div>
         )}
 
-        {/* Baris 2: Toggle Overlay Geospasial Netral */}
+        {/* Toggle overlay peta */}
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="font-semibold text-zinc-500 mr-0.5">Overlay:</span>
 

@@ -39,22 +39,15 @@ services:
     networks:
       - geocluster_net
 
-  # 3. Frontend Web App (Peta & Dashboard Kesiapsiagaan)
+  # 3. Frontend Web App (Build produksi Vite disajikan via Nginx)
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: geocluster_frontend
     restart: unless-stopped
-    # Frontend TIDAK menerima .env; request /api diteruskan via Vite proxy ke container backend
-    environment:
-      - VITE_API_BASE_URL=
-      - API_PROXY_TARGET=http://backend:8000
     ports:
       - "5173:5173"
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     depends_on:
       - backend
     networks:

@@ -42,7 +42,7 @@ export default function HeaderCompliance({ meta }) {
 
   return (
     <>
-      {/* Navbar Minimalis (tanpa ikon dekoratif, tanpa pill soup, tanpa logo instansi pemerintah) */}
+      {/* Header & navigasi utama */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-zinc-200/90">
         <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 h-12 flex items-center justify-between gap-4">
           {/* Kiri: Wordmark & Cakupan Ringkas */}
@@ -59,7 +59,7 @@ export default function HeaderCompliance({ meta }) {
             </span>
           </div>
 
-          {/* Kanan: Metadata Tipografis Bersih */}
+          {/* Kanan: metadata sumber & disclaimer */}
           <div className="flex items-center gap-3 text-[11px] text-zinc-500 shrink-0">
             <span className="hidden md:inline">
               Sumber:{" "}

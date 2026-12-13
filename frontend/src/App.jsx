@@ -606,7 +606,7 @@ export default function App() {
       {/* 1. Header & Banner Kepatuhan PVMBG */}
       <HeaderCompliance meta={meta} />
 
-      {/* Konten Utama — Fluid Full-Width Geospatial Dashboard Multi-Bencana */}
+      {/* Konten utama */}
       <main className="flex-1 w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-3.5 sm:py-4 lg:py-5 space-y-5">
         {error && (
           <div
@@ -634,7 +634,7 @@ export default function App() {
           </div>
         )}
 
-        {/* 2. Peta Interaktif Multi-Bencana Geologi + Panel Inspeksi & Simulasi (2 Tab Seimbang) */}
+        {/* Peta interaktif multi-bahaya + panel inspeksi & simulasi */}
         <section
           ref={mapSectionRef}
           className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start"
