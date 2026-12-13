@@ -7,7 +7,6 @@ const DISCLAIMER_STORAGE_KEY = "geocluster_disclaimer_seen_v1";
 export default function HeaderCompliance({ meta }) {
   const sourceLabel = meta?.source || "MAGMA Indonesia, PVMBG";
   const lastUpdatedText = formatWibTimestamp(meta?.last_updated);
-  const hasCacheInfo = typeof meta?.cache_hit === "boolean";
 
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
 
@@ -76,33 +75,8 @@ export default function HeaderCompliance({ meta }) {
               {lastUpdatedText}
             </span>
 
-            {hasCacheInfo && (
-              <>
-                <span
-                  className="hidden sm:inline-block h-3 w-px bg-zinc-200"
-                  aria-hidden="true"
-                />
-                <span
-                  className="inline-flex items-center gap-1.5 text-zinc-600 tabular-nums"
-                  title={`Cache Valkey (${meta.cache_hit ? "HIT" : "MISS"}${
-                    meta.cache_ttl_seconds
-                      ? `, TTL ${meta.cache_ttl_seconds} dtk`
-                      : ""
-                  })`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      meta.cache_hit ? "bg-emerald-600" : "bg-zinc-400"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>{meta.cache_hit ? "Cache" : "Live"}</span>
-                </span>
-              </>
-            )}
-
             <span
-              className="h-3 w-px bg-zinc-200"
+              className="hidden md:inline-block h-3 w-px bg-zinc-200"
               aria-hidden="true"
             />
 

@@ -294,19 +294,19 @@ export default function BogorDeepDiveSection({
           </div>
         </div>
 
-        {/* Ringkasan 3 Layer Multi-Bahaya Geologi Resmi PVMBG (812 Grid Kab. Bogor) */}
+        {/* Ringkasan 3 Layer Multi-Bahaya Geologi Resmi PVMBG (editorial flat, tanpa nested pastel card) */}
         {pvmbgStats && (
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5 space-y-2.5">
+          <div className="pt-4 border-t border-zinc-100 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-zinc-900">
-                Profil Multi-Bahaya Geologi Resmi PVMBG (klik kartu untuk beralih mode peta)
+              <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Profil Multi-Bahaya PVMBG (klik untuk ganti mode peta)
               </div>
-              <span className="text-[11px] text-zinc-500 font-medium tabular-nums">
-                PVMBG Geospatial API · 812/812 Grid
+              <span className="text-[11px] text-zinc-400 tabular-nums">
+                812/812 Grid Kab. Bogor
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs tabular-nums">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs tabular-nums">
               {/* 1. Gerakan Tanah */}
               <button
                 type="button"
@@ -314,33 +314,27 @@ export default function BogorDeepDiveSection({
                   onChangeHazardLayerMode?.("landslide");
                   onFocusBogorMap?.();
                 }}
-                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                className={`text-left rounded-lg border p-3 space-y-1 transition-colors cursor-pointer ${
                   hazardLayerMode === "landslide"
-                    ? "border-amber-600 ring-2 ring-amber-500/25 shadow-sm"
-                    : "border-amber-200 hover:border-amber-400"
+                    ? "border-zinc-900 bg-zinc-50"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
               >
-                <div className="flex items-center justify-between font-bold text-amber-950">
+                <div className="flex items-center justify-between font-semibold text-zinc-950">
                   <span className="inline-flex items-center gap-1.5">
-                    <Mountain className="h-4 w-4 text-amber-700" />
+                    <Mountain className="h-3.5 w-3.5 text-zinc-400" />
                     Gerakan Tanah / Longsor
                   </span>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold">
-                    {pvmbgStats.gmHighCells} grid Tinggi
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-semibold">
+                    {pvmbgStats.gmHighCells} Tinggi
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-700">
+                <div className="text-[11px] text-zinc-600">
                   Tinggi &amp; Alur Rombakan:{" "}
-                  <strong className="text-red-800">{formatNumber(pvmbgStats.gmHighPop)} jiwa</strong>{" "}
-                  ({pvmbgStats.gmHighCells} grid)
+                  <strong className="text-zinc-950">{formatNumber(pvmbgStats.gmHighPop)} jiwa</strong>
                 </div>
-                <div className="text-[11px] text-slate-600">
-                  Menengah:{" "}
-                  <strong className="text-slate-900">{formatNumber(pvmbgStats.gmMedPop)} jiwa</strong>{" "}
-                  ({pvmbgStats.gmMedCells} grid)
-                </div>
-                <div className="text-[10px] font-semibold text-amber-800 pt-0.5">
-                  {hazardLayerMode === "landslide" ? "● Sedang tampil di peta" : "Klik untuk tampilkan layer Longsor →"}
+                <div className="text-[11px] text-zinc-500">
+                  Menengah: {formatNumber(pvmbgStats.gmMedPop)} jiwa ({pvmbgStats.gmMedCells} grid)
                 </div>
               </button>
 
@@ -351,37 +345,27 @@ export default function BogorDeepDiveSection({
                   onChangeHazardLayerMode?.("volcano");
                   onFocusBogorMap?.();
                 }}
-                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                className={`text-left rounded-lg border p-3 space-y-1 transition-colors cursor-pointer ${
                   hazardLayerMode === "volcano"
-                    ? "border-rose-600 ring-2 ring-rose-500/25 shadow-sm"
-                    : "border-rose-200 hover:border-rose-400"
+                    ? "border-zinc-900 bg-zinc-50"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
               >
-                <div className="flex items-center justify-between font-bold text-rose-950">
+                <div className="flex items-center justify-between font-semibold text-zinc-950">
                   <span className="inline-flex items-center gap-1.5">
-                    <Flame className="h-4 w-4 text-rose-600" />
-                    KRB Gunung Api (Salak &amp; Gede)
+                    <Flame className="h-3.5 w-3.5 text-zinc-400" />
+                    KRB Gunung Api
                   </span>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">
-                    {pvmbgStats.volcCells} grid KRB
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200 font-semibold">
+                    {pvmbgStats.volcCells} KRB
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-700">
-                  Total terpapar KRB 1–3:{" "}
-                  <strong className="text-rose-800">{formatNumber(pvmbgStats.volcPop)} jiwa</strong>
+                <div className="text-[11px] text-zinc-600">
+                  Terpapar KRB 1–3:{" "}
+                  <strong className="text-zinc-950">{formatNumber(pvmbgStats.volcPop)} jiwa</strong>
                 </div>
-                <div className="flex flex-wrap gap-1 pt-0.5">
-                  {pvmbgStats.volcItems.map((v) => (
-                    <span
-                      key={v.label}
-                      className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-900 font-semibold"
-                    >
-                      {v.label}: {v.cells}
-                    </span>
-                  ))}
-                </div>
-                <div className="text-[10px] font-semibold text-rose-800 pt-0.5">
-                  {hazardLayerMode === "volcano" ? "● Sedang tampil di peta" : "Klik untuk tampilkan KRB Salak & Gede →"}
+                <div className="text-[11px] text-zinc-500 truncate">
+                  {pvmbgStats.volcItems.map((v) => `${v.label} (${v.cells})`).join(" · ")}
                 </div>
               </button>
 
@@ -392,33 +376,27 @@ export default function BogorDeepDiveSection({
                   onChangeHazardLayerMode?.("earthquake");
                   onFocusBogorMap?.();
                 }}
-                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                className={`text-left rounded-lg border p-3 space-y-1 transition-colors cursor-pointer ${
                   hazardLayerMode === "earthquake"
-                    ? "border-orange-600 ring-2 ring-orange-500/25 shadow-sm"
-                    : "border-orange-200 hover:border-orange-400"
+                    ? "border-zinc-900 bg-zinc-50"
+                    : "border-zinc-200 bg-white hover:border-zinc-400"
                 }`}
               >
-                <div className="flex items-center justify-between font-bold text-orange-950">
+                <div className="flex items-center justify-between font-semibold text-zinc-950">
                   <span className="inline-flex items-center gap-1.5">
-                    <AlertTriangle className="h-4 w-4 text-orange-600" />
-                    KRB Gempabumi PVMBG
+                    <AlertTriangle className="h-3.5 w-3.5 text-zinc-400" />
+                    KRB Gempabumi
                   </span>
-                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 font-bold">
-                    {pvmbgStats.eqHighCells} grid Tinggi
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                    {pvmbgStats.eqHighCells} Tinggi
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-700">
+                <div className="text-[11px] text-zinc-600">
                   KRB Tinggi:{" "}
-                  <strong className="text-orange-900">{formatNumber(pvmbgStats.eqHighPop)} jiwa</strong>{" "}
-                  ({pvmbgStats.eqHighCells} grid)
+                  <strong className="text-zinc-950">{formatNumber(pvmbgStats.eqHighPop)} jiwa</strong>
                 </div>
-                <div className="text-[11px] text-slate-600">
-                  KRB Menengah:{" "}
-                  <strong className="text-slate-900">{formatNumber(pvmbgStats.eqMedPop)} jiwa</strong>{" "}
-                  ({pvmbgStats.eqMedCells} grid)
-                </div>
-                <div className="text-[10px] font-semibold text-orange-800 pt-0.5">
-                  {hazardLayerMode === "earthquake" ? "● Sedang tampil di peta" : "Klik untuk tampilkan KRB Gempa →"}
+                <div className="text-[11px] text-zinc-500">
+                  KRB Menengah: {formatNumber(pvmbgStats.eqMedPop)} jiwa ({pvmbgStats.eqMedCells} grid)
                 </div>
               </button>
             </div>
@@ -457,16 +435,14 @@ export default function BogorDeepDiveSection({
                     onChangeHazardLayerMode?.("cluster");
                     onSelectZoneCluster(isActive ? null : zc.cluster_id);
                   }}
-                  className={`text-left rounded-xl border-2 p-3.5 transition-all ${
+                  className={`text-left rounded-lg border border-t-[3px] p-3.5 transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-slate-50 shadow-md ring-2 ring-offset-1"
-                      : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
+                      ? "bg-zinc-50 border-zinc-400"
+                      : "bg-white border-zinc-200 hover:border-zinc-300"
                   }`}
-                  style={
-                    isActive
-                      ? { borderColor: zc.color, "--tw-ring-color": zc.color }
-                      : undefined
-                  }
+                  style={{
+                    borderTopColor: zc.color,
+                  }}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span

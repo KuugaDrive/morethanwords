@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, ShieldCheck, Sparkles, Table2, Waves } from "lucide-react";
+import { BarChart3, ChevronRight, ShieldCheck, Table2, Waves } from "lucide-react";
 import { formatEventDatetime } from "../utils/formatters";
 
 export default function EarthquakeTable({
@@ -44,7 +44,7 @@ export default function EarthquakeTable({
               </th>
               <th colSpan={2} className="px-4 py-1.5 text-zinc-700 bg-white">
                 <span className="inline-flex items-center gap-1.5">
-                  <Sparkles className="h-3 w-3 text-zinc-700" />
+                  <BarChart3 className="h-3 w-3 text-zinc-600" />
                   <span>Bagian B · Analitik ML</span>
                 </span>
               </th>

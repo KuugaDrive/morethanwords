@@ -544,23 +544,23 @@ export default function MultiHazardSimulator({
             {!simLoading && simExposure?.in_bogor_coverage && (
               <div className="space-y-2.5">
                 <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
-                  <div className="rounded-md bg-zinc-50 border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <Users className="h-3 w-3 text-emerald-700" />
-                      <span>Penduduk Terpapar</span>
+                      <Users className="h-3 w-3 text-zinc-400" />
+                      <span>Penduduk</span>
                     </div>
                     <div className="mt-0.5 font-bold text-zinc-950 text-sm">
                       {formatNumber(simExposure.exposed_population)} jiwa
                     </div>
                     <div className="text-[10px] text-zinc-500">
-                      {simExposure.population_share_pct}% populasi Kab. Bogor
+                      {simExposure.population_share_pct}% Kab. Bogor
                     </div>
                   </div>
 
-                  <div className="rounded-md bg-zinc-50 border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <Building2 className="h-3 w-3 text-zinc-600" />
-                      <span>Bangunan Terpapar</span>
+                      <Building2 className="h-3 w-3 text-zinc-400" />
+                      <span>Bangunan</span>
                     </div>
                     <div className="mt-0.5 font-bold text-zinc-950 text-sm">
                       {formatNumber(simExposure.exposed_buildings)} unit
@@ -570,19 +570,19 @@ export default function MultiHazardSimulator({
                     </div>
                   </div>
 
-                  <div className="rounded-md bg-zinc-50 border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <GraduationCap className="h-3 w-3 text-amber-700" />
+                      <GraduationCap className="h-3 w-3 text-zinc-400" />
                       <span>Sekolah</span>
                     </div>
                     <div className="mt-0.5 font-bold text-zinc-950 text-sm">
-                      {formatNumber(simExposure.exposed_facilities?.schools)} sekolah
+                      {formatNumber(simExposure.exposed_facilities?.schools)} unit
                     </div>
                   </div>
 
-                  <div className="rounded-md bg-zinc-50 border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-[11px] text-zinc-500">
-                      <Hospital className="h-3 w-3 text-sky-700" />
+                      <Hospital className="h-3 w-3 text-zinc-400" />
                       <span>RS &amp; Pemda</span>
                     </div>
                     <div className="mt-0.5 font-bold text-zinc-950 text-sm">
@@ -676,23 +676,23 @@ export default function MultiHazardSimulator({
             )}
           </div>
 
-          {/* Checklist Kesiapsiagaan Khusus Bencana */}
+          {/* Checklist Kesiapsiagaan Khusus Bencana (bersih tanpa kotak pastel hijau) */}
           {checklistItems.length > 0 && (
-            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3 space-y-2.5">
+            <div className="pt-3 border-t border-zinc-200 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-bold text-zinc-900">
-                  <CheckSquare className="h-4 w-4 text-emerald-700" />
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
                   <span>
                     {isVolcano
-                      ? "Checklist Kesiapsiagaan Erupsi & Lahar"
-                      : "Checklist Kesiapsiagaan Gerakan Tanah"}
+                      ? "Checklist Erupsi & Lahar"
+                      : "Checklist Gerakan Tanah"}
                   </span>
                 </div>
                 {completed > 0 && (
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 cursor-pointer"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Reset</span>
@@ -701,13 +701,13 @@ export default function MultiHazardSimulator({
               </div>
 
               <div className="space-y-1 tabular-nums">
-                <div className="flex items-center justify-between text-[11px] text-zinc-700">
+                <div className="flex items-center justify-between text-[11px] text-zinc-600">
                   <span>
-                    Progres: <strong>{completed}/{checklistItems.length}</strong>
+                    {completed}/{checklistItems.length} selesai
                   </span>
-                  <span className="font-bold text-emerald-800">{pct}%</span>
+                  <span className="font-semibold text-zinc-900">{pct}%</span>
                 </div>
-                <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden">
+                <div className="h-1 w-full rounded-full bg-zinc-100 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                     style={{ width: `${pct}%` }}
@@ -723,17 +723,17 @@ export default function MultiHazardSimulator({
                       key={`${storageId}-${idx}`}
                       className={`flex items-start gap-2.5 min-h-[40px] px-2.5 py-2 rounded-md border cursor-pointer select-none transition-colors text-[11px] leading-snug ${
                         isChecked
-                          ? "bg-emerald-100/60 border-emerald-300 text-zinc-600"
-                          : "bg-white border-zinc-200 hover:border-emerald-400 text-zinc-900"
+                          ? "bg-zinc-50 border-zinc-200 text-zinc-500"
+                          : "bg-white border-zinc-200 hover:border-zinc-400 text-zinc-800"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => handleToggle(text)}
-                        className="mt-0.5 h-4 w-4 rounded border-zinc-400 text-emerald-700 focus:ring-emerald-600 shrink-0 cursor-pointer"
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-400 text-zinc-900 focus:ring-zinc-900 shrink-0 cursor-pointer"
                       />
-                      <span className={isChecked ? "line-through text-zinc-500" : ""}>
+                      <span className={isChecked ? "line-through text-zinc-400" : ""}>
                         {text}
                       </span>
                     </label>
@@ -741,8 +741,8 @@ export default function MultiHazardSimulator({
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 text-[10px] text-emerald-900/90">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+              <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
+                <CheckCircle2 className="h-3 w-3 shrink-0" />
                 <span>Tersimpan otomatis di browser Anda.</span>
               </div>
             </div>

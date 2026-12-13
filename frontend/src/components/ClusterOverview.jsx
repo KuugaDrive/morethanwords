@@ -485,19 +485,13 @@ export default function ClusterOverview({
                   onSelectClusterFilter(isActive ? null : cluster.cluster_id)
                 }
                 aria-pressed={isActive}
-                className={`text-left rounded-xl border border-t-[3px] p-3.5 transition-all bg-white tabular-nums ${
+                className={`text-left rounded-lg border border-t-[3px] p-3.5 transition-colors bg-white tabular-nums cursor-pointer ${
                   isActive
-                    ? "ring-2 shadow-sm"
+                    ? "border-zinc-400 bg-zinc-50/70"
                     : "border-zinc-200 hover:border-zinc-300"
                 }`}
                 style={{
                   borderTopColor: cluster.color,
-                  ...(isActive
-                    ? {
-                        borderColor: cluster.color,
-                        boxShadow: `0 0 0 2px ${cluster.color}26`,
-                      }
-                    : {}),
                 }}
               >
                 <div className="flex items-center justify-between gap-2">

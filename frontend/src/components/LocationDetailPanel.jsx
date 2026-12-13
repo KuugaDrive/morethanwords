@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  BarChart3,
   BookOpen,
   Building2,
   CheckCircle2,
@@ -16,7 +17,6 @@ import {
   Radar,
   RotateCcw,
   ShieldCheck,
-  Sparkles,
   Users,
   Waves,
   X,
@@ -320,10 +320,10 @@ function DetailBody({
         {/* BAGIAN B: ANALITIK KESIAPSIAGAAN GEOCLUSTER-ID */}
         <section
           aria-label="Bagian B: Analitik Kesiapsiagaan GeoCluster-ID"
-          className="rounded-lg border border-zinc-200 border-l-4 bg-white p-3.5 space-y-3.5 shadow-[0_1px_2px_rgba(9,9,11,0.04)]"
+          className="rounded-lg border border-zinc-200 border-l-4 bg-white p-3.5 space-y-4"
           style={{ borderLeftColor: analysis?.color || "#18181b" }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-zinc-100">
             <div className="flex items-center gap-2">
               <span
                 className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded text-white"
@@ -331,10 +331,7 @@ function DetailBody({
               >
                 Bagian B
               </span>
-              <Sparkles
-                className="h-4 w-4 shrink-0"
-                style={{ color: analysis?.color || "#18181b" }}
-              />
+              <BarChart3 className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
               <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-950">
                 Analitik GeoCluster-ID
               </h3>
@@ -353,24 +350,20 @@ function DetailBody({
           </div>
 
           {/* Label & Ringkasan Pola Data */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <div className="text-sm font-bold tracking-tight text-zinc-950">
               {analysis?.profile_label}
             </div>
-            <p className="text-xs text-zinc-700 leading-relaxed">
+            <p className="text-xs text-zinc-600 leading-relaxed">
               {analysis?.summary}
-            </p>
-            <p className="text-[11px] text-zinc-500">
-              * Hasil klasterisasi K-Means (magnitudo &amp; kedalaman) untuk
-              edukasi kesiapsiagaan, bukan peringatan resmi PVMBG.
             </p>
           </div>
 
-          {/* Fokus Edukasi untuk Masyarakat / Relawan / Pemda */}
-          <div className="space-y-2 rounded-md bg-zinc-50 border border-zinc-200 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
-              <BookOpen className="h-3.5 w-3.5 text-zinc-600 shrink-0" />
-              <span>Fokus Edukasi Masyarakat &amp; Relawan</span>
+          {/* Fokus Edukasi (tanpa kotak berlapis) */}
+          <div className="space-y-1.5 pt-3 border-t border-zinc-100">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <BookOpen className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+              <span>Fokus Edukasi</span>
             </div>
             <ul className="space-y-1.5 text-xs text-zinc-700 list-disc pl-4 leading-relaxed">
               {educationItems.map((item, idx) => (
@@ -379,16 +372,16 @@ function DetailBody({
             </ul>
           </div>
 
-          {/* Kejadian Serupa (Similar Events — tampil otomatis jika tersedia dari analitik ML) */}
+          {/* Kejadian Serupa (Similar Events — tanpa kotak berlapis) */}
           {Array.isArray(similarEvents) && similarEvents.length > 0 && (
-            <div className="space-y-2 rounded-md bg-zinc-50 border border-zinc-200 p-3">
-              <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
-                <span>Kejadian Historis Serupa (Nearest Neighbors)</span>
-                <span className="text-[10px] font-semibold text-zinc-500 tabular-nums">
-                  {similarEvents.length} kejadian
+            <div className="space-y-2 pt-3 border-t border-zinc-100">
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                <span>Kejadian Historis Serupa</span>
+                <span className="font-mono font-medium text-zinc-400 tabular-nums">
+                  {similarEvents.length} terdekat
                 </span>
               </div>
-              <ul className="divide-y divide-zinc-200/80 text-[11px]">
+              <ul className="divide-y divide-zinc-100 text-[11px]">
                 {similarEvents.map((sim, idx) => (
                   <li
                     key={sim.id || idx}
@@ -399,12 +392,12 @@ function DetailBody({
                         {sim.judul || sim.lokasi || "Kejadian Serupa"}
                       </div>
                       <div className="text-[10px] text-zinc-500 tabular-nums">
-                        M {sim.magnitude ?? "-"} SR · Kedalaman {sim.kedalaman ?? "-"} km
+                        M {sim.magnitude ?? "-"} SR · {sim.kedalaman ?? "-"} km
                       </div>
                     </div>
                     {sim.similarity_score !== undefined &&
                       sim.similarity_score !== null && (
-                        <span className="shrink-0 font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-zinc-200 text-zinc-700 tabular-nums">
+                        <span className="shrink-0 font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 tabular-nums">
                           {(Number(sim.similarity_score) * 100).toFixed(0)}%
                         </span>
                       )}
@@ -414,22 +407,22 @@ function DetailBody({
             </div>
           )}
 
-          {/* Estimasi Keterpaparan Kabupaten Bogor (data-maben) */}
+          {/* Estimasi Keterpaparan Kabupaten Bogor (garis pemisah bersih, ikon netral) */}
           {exposure && exposure.available && (
-            <div className="space-y-2.5 rounded-lg bg-rose-50/50 border border-rose-200 p-3">
+            <div className="space-y-2.5 pt-3 border-t border-zinc-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-950">
-                  <Radar className="h-4 w-4 text-rose-700 shrink-0" />
-                  <span>Estimasi Keterpaparan Kab. Bogor</span>
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                  <Radar className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                  <span>Keterpaparan Kab. Bogor</span>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-900">
+                <span className="text-[10px] font-mono font-semibold text-zinc-600 tabular-nums">
                   Radius {exposure.analysis_radius_km} km
                 </span>
               </div>
 
               {/* Pemilih Radius Analisis Interaktif */}
               <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                <span className="text-slate-600 font-medium mr-1">Ubah radius:</span>
+                <span className="text-zinc-500 mr-1">Radius:</span>
                 {EXPOSURE_RADII_KM.map((r) => {
                   const active = Math.round(Number(exposure.analysis_radius_km)) === r;
                   return (
@@ -438,10 +431,10 @@ function DetailBody({
                       type="button"
                       disabled={exposureLoading}
                       onClick={() => onChangeExposureRadius && onChangeExposureRadius(r)}
-                      className={`px-2 py-0.5 rounded border font-semibold transition-colors ${
+                      className={`px-2 py-0.5 rounded border font-semibold transition-colors cursor-pointer tabular-nums ${
                         active
-                          ? "bg-rose-700 text-white border-rose-700"
-                          : "bg-white text-slate-700 border-slate-300 hover:bg-rose-50"
+                          ? "bg-zinc-900 text-white border-zinc-900"
+                          : "bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-50"
                       }`}
                     >
                       {r} km
@@ -451,75 +444,74 @@ function DetailBody({
               </div>
 
               {exposureLoading ? (
-                <div className="text-xs text-slate-600 py-2">
-                  Menghitung ulang keterpaparan spasial Kab. Bogor...
+                <div className="text-xs text-zinc-500 py-2">
+                  Menghitung keterpaparan...
                 </div>
               ) : exposure.in_bogor_coverage ? (
                 <div className="space-y-2.5">
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-white rounded-lg border border-rose-100 p-2">
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <Users className="h-3 w-3 text-rose-600" />
-                        <span>Penduduk Terpapar</span>
+                  <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                    <div className="bg-zinc-50/80 rounded-md border border-zinc-200/80 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+                        <Users className="h-3 w-3 text-zinc-400" />
+                        <span>Penduduk</span>
                       </div>
-                      <div className="mt-0.5 font-extrabold text-slate-950">
+                      <div className="mt-0.5 font-bold text-zinc-950">
                         {formatNumber(exposure.exposed_population)} jiwa
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        {exposure.population_share_pct}% populasi Kab. Bogor
+                      <div className="text-[10px] text-zinc-500">
+                        {exposure.population_share_pct}% Kab. Bogor
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-lg border border-rose-100 p-2">
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <Building2 className="h-3 w-3 text-indigo-600" />
-                        <span>Bangunan Terpapar</span>
+                    <div className="bg-zinc-50/80 rounded-md border border-zinc-200/80 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+                        <Building2 className="h-3 w-3 text-zinc-400" />
+                        <span>Bangunan</span>
                       </div>
-                      <div className="mt-0.5 font-extrabold text-slate-950">
+                      <div className="mt-0.5 font-bold text-zinc-950">
                         {formatNumber(exposure.exposed_buildings)} unit
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        ±{((exposure.exposed_building_area_m2 || 0) / 1_000_000).toFixed(2)} km² tapak
+                      <div className="text-[10px] text-zinc-500">
+                        ±{((exposure.exposed_building_area_m2 || 0) / 1_000_000).toFixed(2)} km²
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-lg border border-rose-100 p-2">
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <GraduationCap className="h-3 w-3 text-amber-600" />
-                        <span>Sekolah Terpapar</span>
+                    <div className="bg-zinc-50/80 rounded-md border border-zinc-200/80 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+                        <GraduationCap className="h-3 w-3 text-zinc-400" />
+                        <span>Sekolah</span>
                       </div>
-                      <div className="mt-0.5 font-extrabold text-slate-950">
-                        {formatNumber(exposure.exposed_facilities?.schools)} sekolah
+                      <div className="mt-0.5 font-bold text-zinc-950">
+                        {formatNumber(exposure.exposed_facilities?.schools)} unit
                       </div>
                     </div>
 
-                    <div className="bg-white rounded-lg border border-rose-100 p-2">
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                        <Hospital className="h-3 w-3 text-sky-600" />
+                    <div className="bg-zinc-50/80 rounded-md border border-zinc-200/80 p-2">
+                      <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+                        <Hospital className="h-3 w-3 text-zinc-400" />
                         <span>RS &amp; Pemda</span>
                       </div>
-                      <div className="mt-0.5 font-extrabold text-slate-950">
+                      <div className="mt-0.5 font-bold text-zinc-950">
                         {exposure.exposed_facilities?.hospitals ?? 0} RS ·{" "}
                         {exposure.exposed_facilities?.governments ?? 0} Pemda
                       </div>
                     </div>
                   </div>
 
-                  {/* Kecamatan Terdampak Teratas */}
                   {exposure.affected_districts?.length > 0 && (
-                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-800">
-                        Kecamatan Terdampak Teratas (dalam {exposure.analysis_radius_km} km):
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-semibold text-zinc-600">
+                        Kecamatan Teratas:
                       </div>
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-1">
                         {exposure.affected_districts.slice(0, 5).map((d) => (
                           <span
                             key={d.district}
-                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200"
+                            className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded bg-zinc-100 text-zinc-800 tabular-nums"
                           >
-                            <strong>{d.district}</strong>
-                            <span className="text-slate-500">
-                              ({formatNumber(d.population)} jiwa)
+                            <strong className="font-semibold">{d.district}</strong>
+                            <span className="text-zinc-500">
+                              {formatNumber(d.population)}
                             </span>
                           </span>
                         ))}
@@ -527,24 +519,22 @@ function DetailBody({
                     </div>
                   )}
 
-                  {/* Rumah Sakit Rujukan Terdekat */}
                   {exposure.nearest_hospitals?.length > 0 && (
-                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1.5">
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-sky-900">
-                        <Hospital className="h-3.5 w-3.5 text-sky-700" />
-                        <span>RS Rujukan Terdekat di Kab. Bogor:</span>
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-semibold text-zinc-600">
+                        RS Rujukan Terdekat:
                       </div>
-                      <ul className="space-y-1 text-[11px] text-slate-700">
+                      <ul className="divide-y divide-zinc-100 text-[11px] text-zinc-700 tabular-nums">
                         {exposure.nearest_hospitals.slice(0, 4).map((h, idx) => (
                           <li
                             key={`${h.name}-${idx}`}
-                            className="flex items-center justify-between gap-2"
+                            className="py-1 flex items-center justify-between gap-2"
                           >
                             <span className="truncate">
-                              <strong className="text-slate-900">{h.name}</strong>{" "}
-                              <span className="text-slate-500">({h.district})</span>
+                              <strong className="font-medium text-zinc-900">{h.name}</strong>{" "}
+                              <span className="text-zinc-400">({h.district})</span>
                             </span>
-                            <span className="font-mono font-semibold text-sky-800 shrink-0">
+                            <span className="font-mono text-zinc-600 shrink-0">
                               {h.distance_km} km
                             </span>
                           </li>
@@ -553,24 +543,23 @@ function DetailBody({
                     </div>
                   )}
 
-                  {/* Kantor Pemerintahan Terdekat */}
                   {exposure.nearest_governments?.length > 0 && (
-                    <div className="bg-white rounded-lg border border-rose-100 p-2.5 space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-slate-800">
-                        <Landmark className="h-3.5 w-3.5 text-slate-600" />
-                        <span>Kantor Pemerintahan Terdekat (Koordinasi):</span>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] font-semibold text-zinc-600">
+                        <Landmark className="h-3 w-3 text-zinc-400" />
+                        <span>Kantor Pemda Terdekat:</span>
                       </div>
-                      <ul className="space-y-0.5 text-[11px] text-slate-700">
+                      <ul className="divide-y divide-zinc-100 text-[11px] text-zinc-700 tabular-nums">
                         {exposure.nearest_governments.slice(0, 2).map((g, idx) => (
                           <li
                             key={`${g.name}-${idx}`}
-                            className="flex items-center justify-between gap-2"
+                            className="py-1 flex items-center justify-between gap-2"
                           >
                             <span className="truncate">
                               {g.name}{" "}
-                              <span className="text-slate-500">({g.district})</span>
+                              <span className="text-zinc-400">({g.district})</span>
                             </span>
-                            <span className="font-mono text-slate-600 shrink-0">
+                            <span className="font-mono text-zinc-500 shrink-0">
                               {g.distance_km} km
                             </span>
                           </li>
@@ -580,32 +569,27 @@ function DetailBody({
                   )}
                 </div>
               ) : (
-                <p className="text-xs text-slate-700 bg-white rounded-lg border border-slate-200 p-2.5 leading-relaxed">
+                <p className="text-xs text-zinc-600 leading-relaxed">
                   {exposure.note ||
                     `Episenter berada ${exposure.min_distance_to_bogor_km} km dari Kabupaten Bogor (di luar radius analisis).`}
                 </p>
               )}
-
-              <p className="text-[10px] text-slate-500 italic">
-                * Dihitung dari dataset spasial Kab. Bogor (data-maben) berbasis jarak Haversine
-                dari episenter MAGMA untuk dukungan perencanaan kesiapsiagaan.
-              </p>
             </div>
           )}
 
-          {/* Checklist Kesiapsiagaan Warga Interaktif (Tersimpan di localStorage) */}
-          <div className="space-y-2.5 rounded-lg bg-emerald-50/50 border border-emerald-200/80 p-3">
+          {/* Checklist Kesiapsiagaan Warga (bersih tanpa kotak pastel berlapis) */}
+          <div className="space-y-2.5 pt-3 border-t border-zinc-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
-                <CheckSquare className="h-4 w-4 text-emerald-700 shrink-0" />
-                <span>Checklist Kesiapsiagaan Warga</span>
+              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                <CheckSquare className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                <span>Checklist Kesiapsiagaan</span>
               </div>
 
               {completedCount > 0 && (
                 <button
                   type="button"
                   onClick={handleResetChecklist}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 px-1.5 py-0.5 rounded hover:bg-emerald-100/70 transition-colors"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset</span>
@@ -614,16 +598,13 @@ function DetailBody({
             </div>
 
             <div className="space-y-1 tabular-nums">
-              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700">
+              <div className="flex items-center justify-between text-[11px] text-zinc-600">
                 <span>
-                  Progres kesiapan:{" "}
-                  <strong className="text-zinc-950">
-                    {completedCount}/{totalChecklist} langkah
-                  </strong>
+                  {completedCount}/{totalChecklist} langkah selesai
                 </span>
-                <span className="font-bold text-emerald-800">{progressPct}%</span>
+                <span className="font-semibold text-zinc-900">{progressPct}%</span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden">
+              <div className="h-1 w-full rounded-full bg-zinc-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
@@ -631,25 +612,25 @@ function DetailBody({
               </div>
             </div>
 
-            <div className="space-y-1.5 pt-0.5">
+            <div className="space-y-1.5">
               {checklistItems.map((itemText, idx) => {
                 const isChecked = Boolean(checkedMap[itemText]);
                 return (
                   <label
                     key={`${locationId}-chk-${idx}`}
-                    className={`flex items-start gap-2.5 min-h-[42px] px-3 py-2.5 rounded-md border cursor-pointer select-none transition-colors text-xs leading-snug ${
+                    className={`flex items-start gap-2.5 min-h-[40px] px-2.5 py-2 rounded-md border cursor-pointer select-none transition-colors text-xs leading-snug ${
                       isChecked
-                        ? "bg-emerald-100/60 border-emerald-300 text-zinc-600"
-                        : "bg-white border-zinc-200 hover:border-emerald-400 hover:bg-emerald-50/30 text-zinc-900"
+                        ? "bg-zinc-50 border-zinc-200 text-zinc-500"
+                        : "bg-white border-zinc-200 hover:border-zinc-400 text-zinc-800"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => handleToggleItem(itemText)}
-                      className="mt-0.5 h-4 w-4 rounded border-zinc-400 text-emerald-700 focus:ring-emerald-600 shrink-0 cursor-pointer"
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-400 text-zinc-900 focus:ring-zinc-900 shrink-0 cursor-pointer"
                     />
-                    <span className={isChecked ? "line-through text-zinc-500" : ""}>
+                    <span className={isChecked ? "line-through text-zinc-400" : ""}>
                       {itemText}
                     </span>
                   </label>
@@ -657,11 +638,9 @@ function DetailBody({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-900/90 pt-0.5">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-              <span>
-                Centang tersimpan otomatis di browser Anda untuk kajian lokasi ini.
-              </span>
+            <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
+              <CheckCircle2 className="h-3 w-3 shrink-0" />
+              <span>Tersimpan otomatis di browser Anda.</span>
             </div>
           </div>
         </section>

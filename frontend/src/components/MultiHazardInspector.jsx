@@ -285,14 +285,14 @@ export default function MultiHazardInspector({
               </div>
 
               {/* 1. Gerakan Tanah / Longsor */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+              <div className="py-2.5 border-b border-zinc-100 space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                    <Mountain className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
+                    <Mountain className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
                     <span>Gerakan Tanah / Longsor</span>
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${getBadgeStyle(
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeStyle(
                       data.ground_movement?.unsur
                     )}`}
                   >
@@ -300,21 +300,21 @@ export default function MultiHazardInspector({
                   </span>
                 </div>
                 {data.ground_movement?.keterangan && (
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-[11px] text-zinc-600 leading-relaxed">
                     {data.ground_movement.keterangan}
                   </p>
                 )}
               </div>
 
               {/* 2. Gunung Api (KRB) */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+              <div className="py-2.5 border-b border-zinc-100 space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                    <Flame className="h-4 w-4 text-rose-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
+                    <Flame className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
                     <span>KRB Gunung Api</span>
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${getBadgeStyle(
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeStyle(
                       data.volcano ? `KRB ${data.volcano.indga}` : ""
                     )}`}
                   >
@@ -324,27 +324,27 @@ export default function MultiHazardInspector({
                   </span>
                 </div>
                 {data.volcano?.remark && (
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-[11px] text-zinc-600 leading-relaxed">
                     {data.volcano.remark}
                   </p>
                 )}
                 {data.volcano_advisory?.remark && (
-                  <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-snug">
-                    <strong>Advisory (Provisional — bukan level KRB):</strong>{" "}
+                  <p className="text-[11px] text-amber-900 border-l-2 border-amber-500 pl-2 leading-snug">
+                    <strong>Advisory (provisional):</strong>{" "}
                     {data.volcano_advisory.remark}
                   </p>
                 )}
               </div>
 
               {/* 3. Gempabumi (KRB) */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+              <div className="py-2.5 border-b border-zinc-100 space-y-1">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                    <AlertTriangle className="h-4 w-4 text-orange-600 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
+                    <AlertTriangle className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
                     <span>KRB Gempabumi</span>
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${getBadgeStyle(
+                    className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeStyle(
                       data.earthquake?.kelas
                     )}`}
                   >
@@ -352,20 +352,20 @@ export default function MultiHazardInspector({
                   </span>
                 </div>
                 {data.earthquake?.namobj && (
-                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                  <p className="text-[11px] text-zinc-600 leading-relaxed">
                     {data.earthquake.namobj}
                   </p>
                 )}
               </div>
 
               {/* 4. Tsunami (KRB) */}
-              <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-800">
-                  <Waves className="h-4 w-4 text-sky-600 shrink-0" />
+              <div className="py-2.5 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-zinc-900">
+                  <Waves className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
                   <span>KRB Tsunami</span>
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${getBadgeStyle(
+                  className={`px-2 py-0.5 rounded border text-[10px] font-bold ${getBadgeStyle(
                     data.tsunami?.unsur
                   )}`}
                 >
@@ -374,47 +374,47 @@ export default function MultiHazardInspector({
               </div>
             </div>
 
-            {/* Keterpaparan Grid data-maben Kab. Bogor */}
+            {/* Keterpaparan Grid data-maben Kab. Bogor (bersih, tanpa kotak pastel hijau) */}
             {bogorExp && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-2">
+              <div className="pt-3 border-t border-zinc-200 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
-                    <ShieldCheck className="h-4 w-4 text-emerald-700" />
-                    <span>Keterpaparan Grid (~2 km) · Kec. {bogorExp.district}</span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    <ShieldCheck className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>Keterpaparan Grid · Kec. {bogorExp.district}</span>
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
-                  <div className="rounded-lg bg-white border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50/80 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-zinc-500">
-                      <Users className="h-3.5 w-3.5 text-emerald-700" />
+                      <Users className="h-3 w-3 text-zinc-400" />
                       <span>Penduduk Grid</span>
                     </div>
                     <div className="font-bold text-zinc-950 text-sm mt-0.5">
                       {formatNumber(bogorExp.population)} jiwa
                     </div>
                   </div>
-                  <div className="rounded-lg bg-white border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50/80 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-zinc-500">
-                      <Building2 className="h-3.5 w-3.5 text-zinc-700" />
+                      <Building2 className="h-3 w-3 text-zinc-400" />
                       <span>Bangunan</span>
                     </div>
                     <div className="font-bold text-zinc-950 text-sm mt-0.5">
                       {formatNumber(bogorExp.building_count)} unit
                     </div>
                   </div>
-                  <div className="rounded-lg bg-white border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50/80 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-zinc-500">
-                      <GraduationCap className="h-3.5 w-3.5 text-amber-700" />
-                      <span>Sekolah di Grid</span>
+                      <GraduationCap className="h-3 w-3 text-zinc-400" />
+                      <span>Sekolah</span>
                     </div>
                     <div className="font-bold text-zinc-950 text-sm mt-0.5">
-                      {formatNumber(bogorExp.schools)} sekolah
+                      {formatNumber(bogorExp.schools)} unit
                     </div>
                   </div>
-                  <div className="rounded-lg bg-white border border-zinc-200 p-2">
+                  <div className="rounded-md bg-zinc-50/80 border border-zinc-200/80 p-2">
                     <div className="flex items-center gap-1 text-zinc-500">
-                      <Hospital className="h-3.5 w-3.5 text-sky-700" />
+                      <Hospital className="h-3 w-3 text-zinc-400" />
                       <span>RS Terdekat</span>
                     </div>
                     <div className="font-bold text-zinc-950 text-sm mt-0.5">
@@ -428,19 +428,19 @@ export default function MultiHazardInspector({
               </div>
             )}
 
-            {/* Checklist Kesiapsiagaan Adaptif Multi-Bencana */}
+            {/* Checklist Kesiapsiagaan Adaptif Multi-Bencana (tanpa nested card) */}
             {checklistItems.length > 0 && (
-              <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
+              <div className="pt-3 border-t border-zinc-200 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 font-extrabold text-slate-900">
-                    <CheckSquare className="h-4 w-4 text-emerald-700" />
-                    <span>Checklist Kesiapsiagaan Multi-Bahaya</span>
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                    <CheckSquare className="h-3.5 w-3.5 text-zinc-400" />
+                    <span>Checklist Kesiapsiagaan</span>
                   </div>
                   {completed > 0 && (
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 hover:text-zinc-900 cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" />
                       <span>Reset</span>
@@ -448,14 +448,14 @@ export default function MultiHazardInspector({
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600">
+                <div className="space-y-1 tabular-nums">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-600">
                     <span>
-                      Progres: <strong>{completed}/{checklistItems.length}</strong>
+                      {completed}/{checklistItems.length} selesai
                     </span>
-                    <span className="font-bold text-emerald-800">{pct}%</span>
+                    <span className="font-semibold text-zinc-900">{pct}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-1 w-full rounded-full bg-zinc-100 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                       style={{ width: `${pct}%` }}
@@ -469,31 +469,24 @@ export default function MultiHazardInspector({
                     return (
                       <label
                         key={`${storageId}-${idx}`}
-                        className={`flex items-start gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-[11px] leading-snug ${
+                        className={`flex items-start gap-2.5 min-h-[38px] p-2 rounded-md border cursor-pointer select-none transition-colors text-[11px] leading-snug ${
                           isChecked
-                            ? "bg-emerald-50 border-emerald-200 text-slate-600"
-                            : "bg-slate-50/50 border-slate-200 hover:border-emerald-400 text-slate-800"
+                            ? "bg-zinc-50 border-zinc-200 text-zinc-500"
+                            : "bg-white border-zinc-200 hover:border-zinc-400 text-zinc-800"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggle(text)}
-                          className="mt-0.5 h-3.5 w-3.5 rounded border-slate-400 text-emerald-700 focus:ring-emerald-600 shrink-0"
+                          className="mt-0.5 h-3.5 w-3.5 rounded border-zinc-400 text-zinc-900 focus:ring-zinc-900 shrink-0 cursor-pointer"
                         />
-                        <span className={isChecked ? "line-through" : ""}>
+                        <span className={isChecked ? "line-through text-zinc-400" : ""}>
                           {text}
                         </span>
                       </label>
                     );
                   })}
-                </div>
-
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-                  <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
-                  <span>
-                    Checklist otomatis menyesuaikan bahaya PVMBG di titik terpilih.
-                  </span>
                 </div>
               </div>
             )}
