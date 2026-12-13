@@ -83,7 +83,7 @@ export default function HeaderCompliance({ meta }) {
             <button
               type="button"
               onClick={() => setShowDisclaimerModal(true)}
-              className="font-medium text-zinc-700 hover:text-zinc-950 underline-offset-4 hover:underline transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-200/90 font-semibold transition-colors cursor-pointer"
             >
               Disclaimer
             </button>
