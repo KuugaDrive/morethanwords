@@ -142,3 +142,88 @@ python3 scripts/enrich_bogor_pvmbg.py
 - Data resmi MAGMA ditampilkan tanpa memodifikasi isi aslinya dan dipisahkan dari hasil klasterisasi/simulasi analitik GeoCluster-ID.
 - Seluruh permintaan ke MAGMA API melewati backend dengan cache Valkey (TTL default 300 detik, token Bearer disimpan persisten via AOF, tanpa *auto-polling*) untuk menghormati batas *rate limit* PVMBG (1 login/jam, 60 req/menit, 5.000 req/hari).
 - Aplikasi ini tidak menggunakan logo resmi PVMBG, Badan Geologi, maupun Kementerian ESDM.
+
+---
+
+## Daftar Komponen Open Source & Dataset
+
+### 1. Docker Base Image
+
+| Komponen | Versi Terpasang | Sumber / URL | Lisensi |
+| :--- | :--- | :--- | :--- |
+| Python (`python:3.12-slim`) | `3.12-slim` | https://hub.docker.com/_/python | PSF-2.0 (base OS Debian: GPL/MIT/BSD) |
+| Node.js (`node:22-alpine`) | `22-alpine` | https://hub.docker.com/_/node | MIT (base OS Alpine: MIT/GPL) |
+| Nginx (`nginx:1.27-alpine`) | `1.27-alpine` | https://hub.docker.com/_/nginx | BSD-2-Clause |
+| Valkey (`valkey/valkey:8-alpine`) | `8-alpine` | https://hub.docker.com/r/valkey/valkey | BSD-3-Clause |
+
+### 2. Library Backend (Python)
+
+| Komponen | Versi Terpasang | Sumber / URL | Lisensi |
+| :--- | :--- | :--- | :--- |
+| FastAPI | `0.168.0` | https://github.com/fastapi/fastapi | MIT |
+| Uvicorn | `0.56.0` | https://github.com/encode/uvicorn | BSD-3-Clause |
+| HTTPX | `0.29.0` | https://github.com/encode/httpx | BSD-3-Clause |
+| redis-py (klien Valkey) | `8.2.0` | https://github.com/redis/redis-py | MIT |
+| Pydantic | `2.14.4` | https://github.com/pydantic/pydantic | MIT |
+| Pydantic Settings | `2.16.4` | https://github.com/pydantic/pydantic-settings | MIT |
+| scikit-learn | `1.10.0` | https://github.com/scikit-learn/scikit-learn | BSD-3-Clause |
+| pandas | `3.1.2` | https://github.com/pandas-dev/pandas | BSD-3-Clause |
+| NumPy | `2.5.5` | https://github.com/numpy/numpy | BSD-3-Clause |
+| python-dotenv | `1.2.4` | https://github.com/theskumar/python-dotenv | BSD-3-Clause |
+
+### 3. Library Frontend (JavaScript / React)
+
+| Komponen | Versi Terpasang | Sumber / URL | Lisensi |
+| :--- | :--- | :--- | :--- |
+| React | `18.3.1` | https://github.com/facebook/react | MIT |
+| React DOM | `18.3.1` | https://github.com/facebook/react | MIT |
+| Leaflet | `1.9.4` | https://github.com/Leaflet/Leaflet | BSD-2-Clause |
+| React Leaflet | `4.2.1` | https://github.com/PaulLeCam/react-leaflet | Hippocratic-2.1 |
+| Lucide React | `0.475.0` | https://github.com/lucide-icons/lucide | ISC |
+| Vite | `6.4.6` | https://github.com/vitejs/vite | MIT |
+| @vitejs/plugin-react | `4.7.0` | https://github.com/vitejs/vite-plugin-react | MIT |
+| Tailwind CSS | `3.4.19` | https://github.com/tailwindlabs/tailwindcss | MIT |
+| PostCSS | `8.5.35` | https://github.com/postcss/postcss | MIT |
+| Autoprefixer | `10.7.1` | https://github.com/postcss/autoprefixer | MIT |
+
+### 4. Peta Dasar & Dataset Eksternal
+
+| Komponen / Dataset | Cakupan | Sumber / URL | Lisensi / Ketentuan |
+| :--- | :--- | :--- | :--- |
+| MAGMA Indonesia Open API v2 | Gempa bumi, gerakan tanah, VAR gunung api, Location Awareness & WMS Jabar | https://vsi.esdm.go.id/data & https://magma.esdm.go.id | Data publik resmi PVMBG, Badan Geologi KESDM (wajib atribusi & disclaimer) |
+| OpenStreetMap Tile Layer | Peta dasar interaktif Indonesia & Kab. Bogor | https://www.openstreetmap.org/copyright | ODbL-1.0 |
+| Batas Administrasi & Populasi Kab. Bogor | Batas 41 kecamatan dan sebaran penduduk (`KAB_Bogor`, `Populasi_KAB_Bogor`) | Badan Informasi Geospasial (BIG) & BPS / olahan spasial `data-maben` (praproses di `backend/app/data_bogor/`) | Data publik pemerintah Indonesia |
+| Sebaran Bangunan Kab. Bogor | Jejak bangunan teragregasi ke 812 sel grid (`Buildings_KAB_Bogor`) | Google Open Buildings (https://sites.research.google/open-buildings/) | CC BY 4.0 / ODbL-1.0 |
+| Fasilitas Publik Kab. Bogor | Titik sekolah, rumah sakit, dan kantor pemda (`Fasilitas_KAB_Bogor`) | OpenStreetMap & Dinas Pendidikan Jawa Barat | ODbL-1.0 & Data Terbuka Pemprov Jabar |
+
+---
+
+## Hasil Audit Kerentanan Dependensi
+
+Audit keamanan dependensi dijalankan pada **13 Desember 2026** terhadap lingkungan produksi backend (image `morethanwords-backend`) dan dependensi frontend (`frontend/package.json`):
+
+| Cakupan | Alat Audit | Perintah | Hasil |
+| :--- | :--- | :--- | :--- |
+| Backend (Python) | `pip-audit` | `python -m pip_audit --skip-editable` (pada image `morethanwords-backend`) | **0 kerentanan ditemukan** (`No known vulnerabilities found`) |
+| Frontend (Node/JS) | `npm audit` | `npm audit` (pada `node:22-alpine` dengan versi terpasang) | **0 kerentanan ditemukan** (`found 0 vulnerabilities`) |
+
+### Praktik Keamanan Tambahan yang Diterapkan
+
+- **Isolasi kredensial**: `MAGMA_APP_ID` dan `MAGMA_SECRET_KEY` hanya dibaca oleh container backend dari `.env` lokal, tidak pernah dikirim ke browser, dan `.env` dikecualikan di `.gitignore` (terverifikasi tidak pernah tercatat di riwayat Git).
+- **Container non-root**: proses FastAPI di dalam container backend berjalan menggunakan user non-root (`appuser`).
+- **Isolasi jaringan cache**: layanan Valkey tidak diekspos ke port host publik dan hanya dapat diakses melalui jaringan internal Docker (`geocluster_net`).
+- **Sanitasi teks laporan**: field HTML rekomendasi/deskripsi dari API eksternal dibersihkan menjadi teks aman di sisi backend sebelum ditampilkan pada komponen UI.
+
+---
+
+## Deklarasi Penggunaan Asisten AI
+
+Dalam pengembangan proyek ini, digunakan asisten AI pemrograman (**Gemini / Antigravity CLI**). Penggunaan asisten AI difokuskan terutama pada **perancangan dan iterasi tampilan antarmuka (frontend UI/UX, styling Tailwind CSS, tata letak responsif, serta perapihan dokumentasi)** agar waktu pengerjaan sisi visual dapat dipangkas secara signifikan.
+
+Dengan begitu, porsi waktu dan perhatian utama pengembang dapat difokuskan pada aspek yang lebih krusial, meliputi:
+- perancangan integrasi **MAGMA Open API v2** (autentikasi token persisten, kepatuhan *rate limit*, dan validasi keakuratan data resmi PVMBG),
+- arsitektur caching Valkey AOF dan proxy backend,
+- pengolahan serta pengayaan data spasial **812 grid dan 41 kecamatan Kabupaten Bogor** terhadap zonasi bahaya PVMBG, serta
+- pemodelan, pemilihan fitur, dan evaluasi metode *Machine Learning* (*K-Means*, *Agglomerative*, *Gaussian Mixture*, *Isolation Forest*, dan *Nearest Neighbors*).
+
+Seluruh kode, data, hasil perhitungan, dan konfigurasi yang dihasilkan telah ditinjau, diuji secara langsung, dan diverifikasi terhadap respons API resmi MAGMA Indonesia sebelum diintegrasikan ke repositori.
