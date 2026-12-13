@@ -606,8 +606,8 @@ export default function App() {
       {/* 1. Header & Banner Kepatuhan PVMBG */}
       <HeaderCompliance meta={meta} />
 
-      {/* Konten Utama — Gaya Civic-Tech Geospatial Dashboard Multi-Bencana */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-5">
+      {/* Konten Utama — Fluid Full-Width Geospatial Dashboard Multi-Bencana */}
+      <main className="flex-1 w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-3.5 sm:py-4 lg:py-5 space-y-5">
         {error && (
           <div
             role="alert"
@@ -637,9 +637,9 @@ export default function App() {
         {/* 2. Peta Interaktif Multi-Bencana Geologi + Panel Inspeksi & Simulasi (2 Tab Seimbang) */}
         <section
           ref={mapSectionRef}
-          className="scroll-mt-28 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
+          className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-4 xl:gap-5 items-start"
         >
-          <div className="lg:col-span-7 xl:col-span-8">
+          <div className="lg:col-span-7 xl:col-span-8 2xl:col-span-9 min-w-0">
             <IndonesiaClusterMap
               allRecords={allRecords}
               visibleRecords={visibleRecords}
@@ -665,7 +665,7 @@ export default function App() {
             />
           </div>
 
-          <div className="lg:col-span-5 xl:col-span-4 space-y-2">
+          <div className="lg:col-span-5 xl:col-span-4 2xl:col-span-3 space-y-2 min-w-0">
             {/* Switcher 2 Tab: Inspeksi Titik PVMBG vs Simulasi Dampak Multi-Bencana */}
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-200/80 p-1 text-xs font-semibold border border-zinc-300/60">
               <button
@@ -701,7 +701,7 @@ export default function App() {
                   ? "Panel Inspeksi Multi-Bahaya PVMBG"
                   : "Panel Simulasi Dampak Multi-Bencana"
               }
-              className="flex flex-col rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden h-[580px] lg:h-[670px] min-h-0"
+              className="flex flex-col rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden h-[540px] sm:h-[580px] lg:h-[670px] xl:h-[710px] 2xl:h-[750px] min-h-0"
             >
               {rightPanelTab === "inspect" ? (
                 <MultiHazardInspector
@@ -819,7 +819,7 @@ export default function App() {
 
       {/* Footer Atribusi */}
       <footer className="border-t border-zinc-200 bg-white mt-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-zinc-600">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-zinc-600">
           <div>
             Sumber:{" "}
             <strong className="font-semibold text-zinc-900">

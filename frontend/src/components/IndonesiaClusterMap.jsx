@@ -209,6 +209,27 @@ function MapFlyToPoint({ point }) {
   return null;
 }
 
+function MapResizeObserver() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    if (!container || typeof ResizeObserver === "undefined") return undefined;
+    let rafId = null;
+    const observer = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        map.invalidateSize({ animate: false });
+      });
+    });
+    observer.observe(container);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
+  }, [map]);
+  return null;
+}
+
 function MapViewportController({
   records,
   hasBogorData,
@@ -498,7 +519,7 @@ export default function IndonesiaClusterMap({
             type="button"
             onClick={onCheckMyLocation}
             disabled={locatingGps}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-semibold transition-colors bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800 disabled:opacity-60 ml-auto"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-semibold transition-colors bg-zinc-900 text-white border-zinc-900 hover:bg-zinc-800 disabled:opacity-60 sm:ml-auto"
           >
             {locatingGps ? (
               <Loader2 className="h-3 w-3 animate-spin" />
@@ -511,7 +532,7 @@ export default function IndonesiaClusterMap({
       </div>
 
       {/* Kanvas Leaflet + OpenStreetMap + WMS PVMBG */}
-      <div className="h-[420px] sm:h-[500px] lg:h-[575px] w-full relative bg-zinc-100">
+      <div className="h-[380px] sm:h-[480px] lg:h-[575px] xl:h-[615px] 2xl:h-[655px] w-full relative bg-zinc-100">
         <MapContainer
           center={hasBogorData ? BOGOR_CENTER : INDONESIA_CENTER}
           zoom={hasBogorData ? BOGOR_ZOOM : DEFAULT_ZOOM}
@@ -541,6 +562,7 @@ export default function IndonesiaClusterMap({
 
           <MapClickInspector onInspectPoint={onInspectPoint} />
           <MapFlyToPoint point={inspectedPoint} />
+          <MapResizeObserver />
 
           <MapViewportController
             records={plottableRecords}

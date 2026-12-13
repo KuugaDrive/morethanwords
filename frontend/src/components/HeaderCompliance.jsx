@@ -44,7 +44,7 @@ export default function HeaderCompliance({ meta }) {
     <>
       {/* Navbar Minimalis (tanpa ikon dekoratif, tanpa pill soup, tanpa logo instansi pemerintah) */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-zinc-200/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[1920px] mx-auto px-3 sm:px-5 lg:px-6 h-12 flex items-center justify-between gap-4">
           {/* Kiri: Wordmark & Cakupan Ringkas */}
           <div className="flex items-center gap-2.5 min-w-0">
             <h1 className="text-[14px] font-bold tracking-tight text-zinc-950 whitespace-nowrap">
