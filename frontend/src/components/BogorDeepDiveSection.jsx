@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Building2,
   Cpu,
   Filter,
+  Flame,
   GraduationCap,
   Hospital,
   Layers,
   MapPin,
+  Mountain,
   Search,
   Users,
 } from "lucide-react";
@@ -20,6 +23,10 @@ function formatNumber(val) {
 export default function BogorDeepDiveSection({
   bogorData,
   loading,
+  nClusters,
+  onChangeClusters,
+  hazardLayerMode,
+  onChangeHazardLayerMode,
   activeZoneCluster,
   onSelectZoneCluster,
   selectedDistrict,
@@ -27,21 +34,66 @@ export default function BogorDeepDiveSection({
   onFocusBogorMap,
 }) {
   const [districtSearch, setDistrictSearch] = useState("");
+  const [districtHazardFilter, setDistrictHazardFilter] = useState("all");
   const [showAllDistricts, setShowAllDistricts] = useState(false);
 
   const summary = bogorData?.summary;
   const totals = summary?.totals;
+  const pvmbgGeo = bogorData?.pvmbg_geohazard || summary?.pvmbg_geohazard;
   const model = bogorData?.model;
   const zoneClusters = bogorData?.zone_clusters ?? [];
   const districtSummary = bogorData?.district_summary ?? [];
 
+  const pvmbgStats = useMemo(() => {
+    if (!pvmbgGeo) return null;
+    const gmList = pvmbgGeo.ground_movement || [];
+    const gmHigh = gmList.filter((i) => i.level_rank >= 4);
+    const gmMed = gmList.filter((i) => i.level_rank === 3);
+    const volcList = pvmbgGeo.volcano_krb || [];
+    const eqList = pvmbgGeo.earthquake_krb || [];
+    const eqHigh = eqList.filter((i) => i.level_rank >= 3);
+    const eqMed = eqList.filter((i) => i.level_rank === 2);
+
+    return {
+      gmHighCells: gmHigh.reduce((a, b) => a + (b.cells || 0), 0),
+      gmHighPop: gmHigh.reduce((a, b) => a + (b.population || 0), 0),
+      gmMedCells: gmMed.reduce((a, b) => a + (b.cells || 0), 0),
+      gmMedPop: gmMed.reduce((a, b) => a + (b.population || 0), 0),
+      volcCells: volcList.reduce((a, b) => a + (b.cells || 0), 0),
+      volcPop: volcList.reduce((a, b) => a + (b.population || 0), 0),
+      volcItems: volcList,
+      eqHighCells: eqHigh.reduce((a, b) => a + (b.cells || 0), 0),
+      eqHighPop: eqHigh.reduce((a, b) => a + (b.population || 0), 0),
+      eqMedCells: eqMed.reduce((a, b) => a + (b.cells || 0), 0),
+      eqMedPop: eqMed.reduce((a, b) => a + (b.population || 0), 0),
+    };
+  }, [pvmbgGeo]);
+
   const filteredDistricts = useMemo(() => {
     const q = districtSearch.trim().toLowerCase();
-    const list = q
-      ? districtSummary.filter((d) => d.district.toLowerCase().includes(q))
-      : districtSummary;
+    let list = districtSummary;
+    if (districtHazardFilter === "landslide") {
+      list = list.filter((d) => (d.high_gm_cells || 0) > 0);
+    } else if (districtHazardFilter === "volcano") {
+      list = list.filter((d) => (d.volcano_krb_cells || 0) > 0);
+    } else if (districtHazardFilter === "earthquake") {
+      list = list.filter((d) => (d.high_eq_krb_cells || 0) > 0);
+    }
+    if (q) {
+      list = list.filter((d) => d.district.toLowerCase().includes(q));
+    }
     return showAllDistricts ? list : list.slice(0, 10);
-  }, [districtSummary, districtSearch, showAllDistricts]);
+  }, [districtSummary, districtSearch, districtHazardFilter, showAllDistricts]);
+
+  const districtFilterCounts = useMemo(
+    () => ({
+      all: districtSummary.length,
+      landslide: districtSummary.filter((d) => (d.high_gm_cells || 0) > 0).length,
+      volcano: districtSummary.filter((d) => (d.volcano_krb_cells || 0) > 0).length,
+      earthquake: districtSummary.filter((d) => (d.high_eq_krb_cells || 0) > 0).length,
+    }),
+    [districtSummary]
+  );
 
   if (loading && !bogorData) {
     return (
@@ -70,100 +122,245 @@ export default function BogorDeepDiveSection({
   return (
     <section
       aria-label="Studi Kasus Deep-Dive Kabupaten Bogor"
-      className="rounded-xl border border-emerald-200 bg-white shadow-sm overflow-hidden"
+      className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden"
     >
-      {/* Header Deep-Dive */}
-      <div className="px-4 sm:px-5 py-4 bg-gradient-to-r from-emerald-950 via-slate-900 to-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+      {/* Header Civic-Tech Solid Netral */}
+      <div className="px-4 sm:px-5 py-4 bg-zinc-950 text-white border-b border-zinc-800 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-            <Layers className="h-3.5 w-3.5" />
-            <span>Studi Kasus Deep-Dive · Data Spasial Keterpaparan (data-maben)</span>
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
+            <Layers className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Analisis Wilayah · Multi-Bahaya PVMBG × Keterpaparan Kab. Bogor</span>
           </div>
-          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
-            Klasterisasi Zona Kesiapsiagaan Kabupaten Bogor ({formatNumber(model?.total_zones)} Grid ~2 km)
+          <h2 className="text-base sm:text-lg font-bold tracking-tight text-white tabular-nums">
+            Klasterisasi Zona Kesiapsiagaan Multi-Bencana Kabupaten Bogor ({formatNumber(model?.total_zones)} Grid ~2 km)
           </h2>
-          <p className="text-xs text-slate-300 max-w-3xl">
-            Mengatasi keterbatasan jumlah kejadian gempa lokal di API MAGMA dengan mengklasterkan{" "}
-            <strong className="text-white">{formatNumber(model?.total_zones)} zona spasial</strong>{" "}
-            Kabupaten Bogor berdasarkan kepadatan penduduk, bangunan, jarak ke RS rujukan
-            {model?.seismic_feature_active
-              ? `, serta bobot paparan seismik dari ${model.magma_earthquakes_integrated} kejadian gempa MAGMA.`
-              : " (bobot seismik MAGMA otomatis aktif ketika data gempa regional tersedia)."}
+          <p className="text-xs text-zinc-400 max-w-3xl leading-relaxed">
+            Menggabungkan <strong className="text-zinc-200">Zonasi Multi-Bahaya Resmi PVMBG</strong>{" "}
+            (Gerakan Tanah/Longsor, KRB Gunung Salak &amp; Gede, KRB Gempabumi) dengan keterpaparan{" "}
+            <strong className="text-zinc-200 tabular-nums">{formatNumber(model?.total_zones)} zona spasial</strong>{" "}
+            Kabupaten Bogor (penduduk, bangunan, fasilitas publik &amp; jarak RS rujukan).
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onFocusBogorMap}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3.5 py-2 transition-colors shrink-0"
-        >
-          <MapPin className="h-3.5 w-3.5" />
-          <span>Fokus Peta ke Kab. Bogor</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onChangeClusters && (
+            <label className="inline-flex items-center gap-1.5 rounded-md bg-zinc-900 border border-zinc-700 px-2.5 py-1.5 text-xs text-zinc-200 font-medium">
+              <span className="text-zinc-400">Klaster:</span>
+              <select
+                aria-label="Jumlah klaster zona Kabupaten Bogor"
+                value={nClusters}
+                onChange={(e) => onChangeClusters(Number(e.target.value))}
+                className="bg-zinc-950 text-white font-semibold rounded px-1.5 py-0.5 border border-zinc-700 focus:outline-none"
+              >
+                <option value={2}>2 Zona</option>
+                <option value={3}>3 Zona</option>
+              </select>
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={onFocusBogorMap}
+            className="inline-flex items-center gap-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-950 font-semibold text-xs px-3 py-1.5 transition-colors shrink-0"
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            <span>Fokus Peta Bogor</span>
+          </button>
+        </div>
       </div>
 
       <div className="p-4 sm:p-5 space-y-5">
         {/* 4 Kartu KPI Ringkas */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
+            <div className="flex items-center justify-between text-[11px] text-zinc-600 font-medium">
               <span>Populasi Kab. Bogor</span>
-              <Users className="h-4 w-4 text-emerald-700" />
+              <Users className="h-4 w-4 text-zinc-500" />
             </div>
-            <div className="mt-1 text-lg sm:text-xl font-extrabold text-slate-950">
+            <div className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-zinc-950">
               {formatNumber(totals?.population)}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-zinc-500">
               jiwa ({formatNumber(totals?.population_subcells)} sel raster 93m)
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
+            <div className="flex items-center justify-between text-[11px] text-zinc-600 font-medium">
               <span>Tapak Bangunan</span>
-              <Building2 className="h-4 w-4 text-indigo-700" />
+              <Building2 className="h-4 w-4 text-zinc-500" />
             </div>
-            <div className="mt-1 text-lg sm:text-xl font-extrabold text-slate-950">
+            <div className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-zinc-950">
               {formatNumber(totals?.buildings)}
             </div>
-            <div className="text-[11px] text-slate-500">
-              luas ±{((totals?.building_area_m2 || 0) / 1_000_000).toFixed(1)} km² (Google Buildings)
+            <div className="text-[11px] text-zinc-500">
+              luas ±{((totals?.building_area_m2 || 0) / 1_000_000).toFixed(1)} km² (Open Buildings)
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
+            <div className="flex items-center justify-between text-[11px] text-zinc-600 font-medium">
               <span>Fasilitas Publik</span>
-              <Hospital className="h-4 w-4 text-rose-600" />
+              <Hospital className="h-4 w-4 text-zinc-500" />
             </div>
-            <div className="mt-1 text-lg sm:text-xl font-extrabold text-slate-950">
+            <div className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-zinc-950">
               {formatNumber(totals?.facilities_total)}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-zinc-500">
               {formatNumber(totals?.hospitals)} RS · {formatNumber(totals?.schools)} Sekolah ·{" "}
               {formatNumber(totals?.governments)} Pemda
             </div>
           </div>
 
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
-            <div className="flex items-center justify-between text-xs text-emerald-900 font-semibold">
-              <span>Kualitas Klaster ML</span>
+          <div className="rounded-lg border border-zinc-300 bg-white p-3">
+            <div className="flex items-center justify-between text-[11px] text-zinc-600 font-semibold">
+              <span>Silhouette Score ML</span>
               <Cpu className="h-4 w-4 text-emerald-700" />
             </div>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-lg sm:text-xl font-extrabold text-emerald-950">
-                {silScore !== null ? silScore.toFixed(4) : "-"}
+              <span className="text-lg sm:text-xl font-bold tracking-tight text-zinc-950">
+                {silScore !== null ? silScore.toFixed(4) : "—"}
               </span>
-              <span className="text-[11px] font-semibold text-emerald-800">
-                Silhouette
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                K-Means
               </span>
             </div>
-            <div className="text-[11px] text-emerald-900/80">
+            <div className="text-[11px] text-zinc-500 mt-0.5">
               {silScore !== null ? describeSilhouetteScore(silScore) : "KMeans"} ·{" "}
-              {model?.features?.length || 3} fitur
+              {model?.features?.length || 4} fitur
             </div>
           </div>
         </div>
+
+        {/* Ringkasan 3 Layer Multi-Bahaya Geologi Resmi PVMBG (812 Grid Kab. Bogor) */}
+        {pvmbgStats && (
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-zinc-900">
+                Profil Multi-Bahaya Geologi Resmi PVMBG (klik kartu untuk beralih mode peta)
+              </div>
+              <span className="text-[11px] text-zinc-500 font-medium tabular-nums">
+                PVMBG Geospatial API · 812/812 Grid
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs tabular-nums">
+              {/* 1. Gerakan Tanah */}
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeHazardLayerMode?.("landslide");
+                  onFocusBogorMap?.();
+                }}
+                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                  hazardLayerMode === "landslide"
+                    ? "border-amber-600 ring-2 ring-amber-500/25 shadow-sm"
+                    : "border-amber-200 hover:border-amber-400"
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold text-amber-950">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mountain className="h-4 w-4 text-amber-700" />
+                    Gerakan Tanah / Longsor
+                  </span>
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-bold">
+                    {pvmbgStats.gmHighCells} grid Tinggi
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-700">
+                  Tinggi &amp; Alur Rombakan:{" "}
+                  <strong className="text-red-800">{formatNumber(pvmbgStats.gmHighPop)} jiwa</strong>{" "}
+                  ({pvmbgStats.gmHighCells} grid)
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Menengah:{" "}
+                  <strong className="text-slate-900">{formatNumber(pvmbgStats.gmMedPop)} jiwa</strong>{" "}
+                  ({pvmbgStats.gmMedCells} grid)
+                </div>
+                <div className="text-[10px] font-semibold text-amber-800 pt-0.5">
+                  {hazardLayerMode === "landslide" ? "● Sedang tampil di peta" : "Klik untuk tampilkan layer Longsor →"}
+                </div>
+              </button>
+
+              {/* 2. KRB Gunung Api */}
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeHazardLayerMode?.("volcano");
+                  onFocusBogorMap?.();
+                }}
+                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                  hazardLayerMode === "volcano"
+                    ? "border-rose-600 ring-2 ring-rose-500/25 shadow-sm"
+                    : "border-rose-200 hover:border-rose-400"
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold text-rose-950">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Flame className="h-4 w-4 text-rose-600" />
+                    KRB Gunung Api (Salak &amp; Gede)
+                  </span>
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">
+                    {pvmbgStats.volcCells} grid KRB
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-700">
+                  Total terpapar KRB 1–3:{" "}
+                  <strong className="text-rose-800">{formatNumber(pvmbgStats.volcPop)} jiwa</strong>
+                </div>
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {pvmbgStats.volcItems.map((v) => (
+                    <span
+                      key={v.label}
+                      className="text-[10px] px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-900 font-semibold"
+                    >
+                      {v.label}: {v.cells}
+                    </span>
+                  ))}
+                </div>
+                <div className="text-[10px] font-semibold text-rose-800 pt-0.5">
+                  {hazardLayerMode === "volcano" ? "● Sedang tampil di peta" : "Klik untuk tampilkan KRB Salak & Gede →"}
+                </div>
+              </button>
+
+              {/* 3. KRB Gempabumi */}
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeHazardLayerMode?.("earthquake");
+                  onFocusBogorMap?.();
+                }}
+                className={`text-left rounded-lg bg-white border-2 p-3 space-y-1 transition-all ${
+                  hazardLayerMode === "earthquake"
+                    ? "border-orange-600 ring-2 ring-orange-500/25 shadow-sm"
+                    : "border-orange-200 hover:border-orange-400"
+                }`}
+              >
+                <div className="flex items-center justify-between font-bold text-orange-950">
+                  <span className="inline-flex items-center gap-1.5">
+                    <AlertTriangle className="h-4 w-4 text-orange-600" />
+                    KRB Gempabumi PVMBG
+                  </span>
+                  <span className="text-[11px] px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 font-bold">
+                    {pvmbgStats.eqHighCells} grid Tinggi
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-700">
+                  KRB Tinggi:{" "}
+                  <strong className="text-orange-900">{formatNumber(pvmbgStats.eqHighPop)} jiwa</strong>{" "}
+                  ({pvmbgStats.eqHighCells} grid)
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  KRB Menengah:{" "}
+                  <strong className="text-slate-900">{formatNumber(pvmbgStats.eqMedPop)} jiwa</strong>{" "}
+                  ({pvmbgStats.eqMedCells} grid)
+                </div>
+                <div className="text-[10px] font-semibold text-orange-800 pt-0.5">
+                  {hazardLayerMode === "earthquake" ? "● Sedang tampil di peta" : "Klik untuk tampilkan KRB Gempa →"}
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Kartu Filter Klaster Zona (ZONA-1, ZONA-2, ZONA-3) */}
         <div className="space-y-2.5">
@@ -193,9 +390,10 @@ export default function BogorDeepDiveSection({
                 <button
                   key={zc.cluster_id}
                   type="button"
-                  onClick={() =>
-                    onSelectZoneCluster(isActive ? null : zc.cluster_id)
-                  }
+                  onClick={() => {
+                    onChangeHazardLayerMode?.("cluster");
+                    onSelectZoneCluster(isActive ? null : zc.cluster_id);
+                  }}
                   className={`text-left rounded-xl border-2 p-3.5 transition-all ${
                     isActive
                       ? "bg-slate-50 shadow-md ring-2 ring-offset-1"
@@ -247,6 +445,25 @@ export default function BogorDeepDiveSection({
                     <div>
                       Jarak RS: <strong className="text-slate-900">{zc.avg_nearest_hospital_km} km</strong>
                     </div>
+                    {(zc.high_gm_cells > 0 || zc.volcano_krb_cells > 0 || zc.high_eq_krb_cells > 0) && (
+                      <div className="col-span-2 pt-1 mt-1 border-t border-slate-100 flex flex-wrap gap-1 text-[10px]">
+                        {zc.high_gm_cells > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                            Longsor Tinggi: {zc.high_gm_cells}
+                          </span>
+                        )}
+                        {zc.volcano_krb_cells > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-900 font-semibold">
+                            KRB G. Api: {zc.volcano_krb_cells}
+                          </span>
+                        )}
+                        {zc.high_eq_krb_cells > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-orange-50 border border-orange-200 text-orange-900 font-semibold">
+                            KRB Gempa Tinggi: {zc.high_eq_krb_cells}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -256,43 +473,72 @@ export default function BogorDeepDiveSection({
 
         {/* Tabel Prioritas per Kecamatan Kabupaten Bogor */}
         <div className="rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                <GraduationCap className="h-4 w-4 text-emerald-700" />
-                <span>Peringkat Kesiapsiagaan Kecamatan di Kabupaten Bogor ({districtSummary.length} Kecamatan)</span>
-              </h3>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                Klik salah satu kecamatan untuk menyorot zonanya pada peta di atas.
-              </p>
+          <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <GraduationCap className="h-4 w-4 text-emerald-700" />
+                  <span>Peringkat Kesiapsiagaan Multi-Bencana Kecamatan Kab. Bogor ({districtSummary.length} Kecamatan)</span>
+                </h3>
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  Saring berdasarkan jenis bahaya PVMBG atau klik salah satu kecamatan untuk menyorot zonanya pada peta.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="relative">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={districtSearch}
+                    onChange={(e) => setDistrictSearch(e.target.value)}
+                    placeholder="Cari kecamatan..."
+                    className="pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 w-44"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllDistricts((v) => !v)}
+                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800"
+                >
+                  {showAllDistricts ? "Top 10" : `Semua (${districtSummary.length})`}
+                </button>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="relative">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={districtSearch}
-                  onChange={(e) => setDistrictSearch(e.target.value)}
-                  placeholder="Cari kecamatan..."
-                  className="pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600 w-44"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllDistricts((v) => !v)}
-                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800"
-              >
-                {showAllDistricts ? "Top 10" : `Semua (${districtSummary.length})`}
-              </button>
+            {/* Filter Cepat Jenis Bahaya PVMBG per Kecamatan */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              {[
+                { id: "all", label: `Semua (${districtFilterCounts.all})` },
+                { id: "landslide", label: `Longsor Tinggi (${districtFilterCounts.landslide})` },
+                { id: "volcano", label: `KRB Gunung Api (${districtFilterCounts.volcano})` },
+                { id: "earthquake", label: `KRB Gempa Tinggi (${districtFilterCounts.earthquake})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setDistrictHazardFilter(f.id);
+                    if (f.id !== "all") setShowAllDistricts(true);
+                  }}
+                  className={`px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                    districtHazardFilter === f.id
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
+          <div className="overflow-x-auto max-h-[340px] overflow-y-auto civic-scroll">
             <table className="w-full text-left border-collapse text-xs">
               <thead className="bg-white sticky top-0 z-10 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-3.5 py-2.5 font-semibold">Kecamatan</th>
+                  <th className="px-3 py-2.5 font-semibold">Zonasi Bahaya PVMBG</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Penduduk</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Bangunan</th>
                   <th className="px-3 py-2.5 font-semibold text-right">Sekolah</th>
@@ -309,7 +555,6 @@ export default function BogorDeepDiveSection({
                       key={d.district}
                       onClick={() => {
                         onSelectDistrict(isSelected ? null : d.district);
-                        if (!isSelected) onFocusBogorMap();
                       }}
                       className={`cursor-pointer transition-colors ${
                         isSelected
@@ -324,6 +569,27 @@ export default function BogorDeepDiveSection({
                           )}
                           {d.district}
                         </span>
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap gap-1">
+                          {(d.pvmbg_hazard_tags || []).map((tag) => {
+                            const isVolc = tag.includes("KRB SALAK") || tag.includes("KRB GEDE") || tag.includes("G. Api");
+                            const isHigh = tag.includes("Tinggi");
+                            const cls = isVolc
+                              ? "bg-rose-50 text-rose-800 border-rose-200"
+                              : isHigh
+                              ? "bg-amber-50 text-amber-900 border-amber-300"
+                              : "bg-slate-100 text-slate-700 border-slate-200";
+                            return (
+                              <span
+                                key={tag}
+                                className={`inline-block px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${cls}`}
+                              >
+                                {tag}
+                              </span>
+                            );
+                          })}
+                        </div>
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-800 tabular-nums">
                         {formatNumber(d.population)}
@@ -377,7 +643,7 @@ export default function BogorDeepDiveSection({
             </span>
           </div>
           <div className="text-slate-500">
-            Sumber Exposure: BIG/Ina-Geoportal · Grid Populasi · Google Open Buildings · OSM &amp; Disdik Jabar 2025
+            Sumber: PVMBG Geospatial API (Multi-Bahaya) · BIG/Ina-Geoportal · Grid Populasi · Google Open Buildings · OSM &amp; Disdik Jabar 2025
           </div>
         </div>
       </div>

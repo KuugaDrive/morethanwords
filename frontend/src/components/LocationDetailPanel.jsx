@@ -51,6 +51,9 @@ function DetailBody({
   const checklistItems = location?.preparedness_analysis?.community_checklist ?? [];
   const educationItems = location?.preparedness_analysis?.education_focus ?? [];
   const analysis = location?.preparedness_analysis;
+  const isAnomaly = Boolean(location?.is_anomaly || analysis?.is_anomaly);
+  const similarEvents =
+    location?.similar_events ?? analysis?.similar_events ?? [];
 
   // Muat status checklist dari localStorage setiap kali kejadian/lokasi berubah
   useEffect(() => {
@@ -112,14 +115,21 @@ function DetailBody({
   const deskripsiText = (location.deskripsi_text || "").trim();
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full min-h-0">
       {/* Header Panel Detail */}
-      <div className="px-4 py-3.5 border-b border-slate-200 bg-white flex items-start justify-between gap-3 sticky top-0 z-10">
+      <div className="px-4 py-3 border-b border-zinc-200 bg-white flex items-start justify-between gap-3 sticky top-0 z-10">
         <div className="min-w-0">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Detail Kejadian Gempa Bumi
-          </span>
-          <h2 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug mt-0.5">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+              Detail Kejadian Gempa Bumi
+            </span>
+            {isAnomaly && (
+              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold">
+                Anomali
+              </span>
+            )}
+          </div>
+          <h2 className="text-sm font-bold tracking-tight text-zinc-950 leading-snug mt-0.5">
             {location.judul || location.lokasi || "Kajian Gempa Bumi"}
           </h2>
         </div>
@@ -129,114 +139,117 @@ function DetailBody({
             type="button"
             onClick={onClose}
             aria-label="Tutup panel detail"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+            className="p-1.5 rounded-md text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         )}
       </div>
 
-      {/* Konten Scrollable: Pemisahan Tegas Bagian A vs Bagian B */}
-      <div className="p-4 space-y-4 overflow-y-auto flex-1">
+      {/* Konten Scrollable: Pemisahan Tegas Bagian A (Resmi) vs Bagian B (Analitik) */}
+      <div className="p-4 space-y-4 overflow-y-auto civic-scroll flex-1 min-h-0">
         {/* BAGIAN A: DATA RESMI MAGMA INDONESIA */}
         <section
-          aria-label="Data Resmi MAGMA Indonesia"
-          className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4 space-y-3"
+          aria-label="Bagian A: Data Resmi MAGMA Indonesia"
+          className="rounded-lg border border-zinc-300 border-l-4 border-l-zinc-900 bg-zinc-50/90 p-3.5 space-y-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-200">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-slate-800 shrink-0" />
-              <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                Data Resmi MAGMA Indonesia
+              <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-zinc-900 text-white">
+                Bagian A
+              </span>
+              <ShieldCheck className="h-4 w-4 text-zinc-800 shrink-0" />
+              <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-950">
+                Data Resmi MAGMA
               </h3>
             </div>
-            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-white border border-zinc-300 text-zinc-700">
               Apa Adanya · PVMBG
             </span>
           </div>
 
           {/* Badge Status Potensi Tsunami (apa adanya dari field berpotensi_tsunami) */}
           <div
-            className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+            className={`rounded-md border px-3 py-2 flex items-center justify-between gap-2 text-xs ${
               isTsunamiPotential
-                ? "bg-red-50 border-red-300 text-red-900"
-                : "bg-white border-slate-200 text-slate-800"
+                ? "bg-red-50 border-red-300 text-red-950"
+                : "bg-white border-zinc-200 text-zinc-800"
             }`}
           >
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Waves
                 className={`h-4 w-4 shrink-0 ${
-                  isTsunamiPotential ? "text-red-600" : "text-slate-500"
+                  isTsunamiPotential ? "text-red-600" : "text-zinc-500"
                 }`}
               />
-              <span>Status Potensi Tsunami:</span>
+              <span>Potensi Tsunami</span>
             </span>
             <span
-              className={`font-extrabold px-2 py-0.5 rounded-full text-[11px] ${
+              className={`font-bold px-2 py-0.5 rounded text-[11px] ${
                 !tsunamiKnown
-                  ? "bg-slate-100 text-slate-700"
+                  ? "bg-zinc-100 text-zinc-700"
                   : isTsunamiPotential
                   ? "bg-red-600 text-white"
-                  : "bg-slate-100 text-slate-800 border border-slate-300"
+                  : "bg-zinc-100 text-zinc-800 border border-zinc-300"
               }`}
             >
               {!tsunamiKnown
                 ? "Belum dilaporkan"
                 : isTsunamiPotential
                 ? "Berpotensi Tsunami"
-                : "Tidak Berpotensi Tsunami"}
+                : "Tidak Berpotensi"}
             </span>
           </div>
 
           {/* Atribut Resmi Kejadian Gempa */}
-          <dl className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5 col-span-2">
-              <dt className="text-slate-500 font-medium">Waktu Kejadian</dt>
-              <dd className="mt-0.5 font-bold text-slate-900">
+          <dl className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5 col-span-2">
+              <dt className="text-[11px] text-zinc-500 font-medium">Waktu Kejadian</dt>
+              <dd className="mt-0.5 font-semibold text-zinc-950">
                 {formatEventDatetime(location.local_datetime, location.time_zone)}
               </dd>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium">Magnitudo</dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-slate-950">
-                {location.magnitude ?? "-"} SR
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5">
+              <dt className="text-[11px] text-zinc-500 font-medium">Magnitudo</dt>
+              <dd className="mt-0.5 text-base font-bold tracking-tight text-zinc-950">
+                {location.magnitude ?? "-"} <span className="text-xs font-semibold text-zinc-500">SR</span>
               </dd>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium">Kedalaman</dt>
-              <dd className="mt-0.5 text-sm font-extrabold text-slate-950">
-                {location.kedalaman ?? "-"} km
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5">
+              <dt className="text-[11px] text-zinc-500 font-medium">Kedalaman</dt>
+              <dd className="mt-0.5 text-base font-bold tracking-tight text-zinc-950">
+                {location.kedalaman ?? "-"} <span className="text-xs font-semibold text-zinc-500">km</span>
               </dd>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5 col-span-2">
-              <dt className="text-slate-500 font-medium">Lokasi &amp; Kota Terdekat</dt>
-              <dd className="mt-0.5 font-semibold text-slate-900">
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5 col-span-2">
+              <dt className="text-[11px] text-zinc-500 font-medium">Lokasi &amp; Kota Terdekat</dt>
+              <dd className="mt-0.5 font-semibold text-zinc-950">
                 {location.lokasi || "-"}
               </dd>
               {location.kota_terdekat && (
-                <dd className="mt-0.5 text-[11px] text-slate-600">
-                  Kota terdekat: {location.kota_terdekat}
+                <dd className="mt-0.5 text-[11px] text-zinc-600">
+                  {location.kota_terdekat}
                 </dd>
               )}
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium flex items-center gap-1">
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5">
+              <dt className="text-[11px] text-zinc-500 font-medium flex items-center gap-1">
                 <Gauge className="h-3 w-3" />
-                <span>Skala Intensitas</span>
+                <span>Intensitas</span>
               </dt>
-              <dd className="mt-0.5 font-bold text-slate-900">{intensityLabel}</dd>
+              <dd className="mt-0.5 font-semibold text-zinc-950">{intensityLabel}</dd>
             </div>
 
-            <div className="bg-white rounded-lg border border-slate-200 p-2.5">
-              <dt className="text-slate-500 font-medium flex items-center gap-1">
+            <div className="bg-white rounded-md border border-zinc-200 p-2.5">
+              <dt className="text-[11px] text-zinc-500 font-medium flex items-center gap-1">
                 <Compass className="h-3 w-3" />
                 <span>Koordinat</span>
               </dt>
-              <dd className="mt-0.5 font-mono text-[11px] font-semibold text-slate-900">
+              <dd className="mt-0.5 font-mono text-[11px] font-semibold text-zinc-900">
                 {location.latitude}, {location.longitude}
               </dd>
             </div>
@@ -244,52 +257,52 @@ function DetailBody({
 
           {/* Deskripsi Ringkas (jika tersedia) */}
           {deskripsiText && (
-            <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1 text-xs">
-              <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+            <div className="bg-white rounded-md border border-zinc-200 p-3 space-y-1 text-xs">
+              <div className="font-semibold text-zinc-900 flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
                 <span>Deskripsi Kajian Resmi</span>
               </div>
-              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+              <p className="text-zinc-700 leading-relaxed whitespace-pre-line">
                 {deskripsiText}
               </p>
             </div>
           )}
 
           {/* Rekomendasi Resmi PVMBG (teks bersih anti-XSS dari backend) */}
-          <div className="bg-white rounded-lg border border-slate-200 p-3 space-y-1.5 text-xs">
-            <div className="font-bold text-slate-900">Rekomendasi Resmi PVMBG</div>
+          <div className="bg-white rounded-md border border-zinc-200 p-3 space-y-1.5 text-xs">
+            <div className="font-semibold text-zinc-950">Rekomendasi Resmi PVMBG</div>
             {rekomendasiLines.length > 0 ? (
-              <div className="space-y-1 text-slate-700 leading-relaxed">
+              <div className="space-y-1 text-zinc-700 leading-relaxed">
                 {rekomendasiLines.map((line, idx) => (
                   <p key={idx}>{line}</p>
                 ))}
               </div>
             ) : (
-              <p className="text-slate-500 italic">
+              <p className="text-zinc-500 italic">
                 Belum terdapat catatan rekomendasi tertulis pada laporan ini.
               </p>
             )}
           </div>
 
           {/* Tautan Sumber Resmi MAGMA + Stempel Pembaruan */}
-          <div className="flex flex-col gap-2 pt-1">
+          <div className="flex flex-col gap-2 pt-0.5">
             {officialShareUrl && (
               <a
                 href={officialShareUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 w-full rounded-lg border border-slate-300 bg-white hover:bg-slate-100 px-3 py-2 text-xs font-bold text-slate-900 transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 w-full rounded-md border border-zinc-300 bg-white hover:bg-zinc-100 px-3 py-2 text-xs font-semibold text-zinc-950 transition-colors"
               >
                 <span>Buka Kajian Resmi di MAGMA Indonesia</span>
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               </a>
             )}
 
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-600">
-              <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 tabular-nums">
+              <Clock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
               <span>
                 Pembaruan cache:{" "}
-                <strong className="text-slate-800">
+                <strong className="font-semibold text-zinc-800">
                   {formatWibTimestamp(meta?.last_updated)}
                 </strong>
               </span>
@@ -297,29 +310,42 @@ function DetailBody({
           </div>
         </section>
 
+        {/* Pemisah Visual Tegas antara Bagian A dan Bagian B */}
+        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-400">
+          <span className="h-px flex-1 bg-zinc-200" />
+          <span>Pemisah Data Resmi &amp; Analitik</span>
+          <span className="h-px flex-1 bg-zinc-200" />
+        </div>
+
         {/* BAGIAN B: ANALITIK KESIAPSIAGAAN GEOCLUSTER-ID */}
         <section
-          aria-label="Analitik Kesiapsiagaan GeoCluster-ID"
-          className="rounded-xl border-2 bg-white p-4 space-y-4 shadow-sm"
-          style={{ borderColor: analysis?.color || "#cbd5e1" }}
+          aria-label="Bagian B: Analitik Kesiapsiagaan GeoCluster-ID"
+          className="rounded-lg border border-zinc-200 border-l-4 bg-white p-3.5 space-y-3.5 shadow-[0_1px_2px_rgba(9,9,11,0.04)]"
+          style={{ borderLeftColor: analysis?.color || "#18181b" }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-zinc-200">
             <div className="flex items-center gap-2">
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded text-white"
+                style={{ backgroundColor: analysis?.color || "#18181b" }}
+              >
+                Bagian B
+              </span>
               <Sparkles
                 className="h-4 w-4 shrink-0"
-                style={{ color: analysis?.color || "#0f172a" }}
+                style={{ color: analysis?.color || "#18181b" }}
               />
-              <h3 className="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                Analitik Kesiapsiagaan GeoCluster-ID
+              <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-950">
+                Analitik GeoCluster-ID
               </h3>
             </div>
 
             <span
-              className="text-xs font-extrabold px-2.5 py-0.5 rounded-full"
+              className="text-[11px] font-bold px-2 py-0.5 rounded"
               style={{
-                backgroundColor: `${analysis?.color || "#475569"}1a`,
-                color: analysis?.color || "#0f172a",
-                border: `1px solid ${analysis?.color || "#cbd5e1"}`,
+                backgroundColor: `${analysis?.color || "#52525b"}18`,
+                color: analysis?.color || "#18181b",
+                border: `1px solid ${analysis?.color || "#d4d4d8"}55`,
               }}
             >
               {analysis?.profile_code}
@@ -328,30 +354,65 @@ function DetailBody({
 
           {/* Label & Ringkasan Pola Data */}
           <div className="space-y-1.5">
-            <div className="text-sm font-bold text-slate-900">
+            <div className="text-sm font-bold tracking-tight text-zinc-950">
               {analysis?.profile_label}
             </div>
-            <p className="text-xs text-slate-700 leading-relaxed">
+            <p className="text-xs text-zinc-700 leading-relaxed">
               {analysis?.summary}
             </p>
-            <p className="text-[11px] text-slate-500 italic">
-              * Profil ini merupakan hasil klasterisasi K-Means (magnitudo &amp;
-              kedalaman) untuk edukasi kesiapsiagaan, bukan peringatan resmi PVMBG.
+            <p className="text-[11px] text-zinc-500">
+              * Hasil klasterisasi K-Means (magnitudo &amp; kedalaman) untuk
+              edukasi kesiapsiagaan, bukan peringatan resmi PVMBG.
             </p>
           </div>
 
           {/* Fokus Edukasi untuk Masyarakat / Relawan / Pemda */}
-          <div className="space-y-2 rounded-lg bg-slate-50 border border-slate-200 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-              <BookOpen className="h-4 w-4 text-indigo-700 shrink-0" />
+          <div className="space-y-2 rounded-md bg-zinc-50 border border-zinc-200 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+              <BookOpen className="h-3.5 w-3.5 text-zinc-600 shrink-0" />
               <span>Fokus Edukasi Masyarakat &amp; Relawan</span>
             </div>
-            <ul className="space-y-1.5 text-xs text-slate-800 list-disc pl-4 leading-relaxed">
+            <ul className="space-y-1.5 text-xs text-zinc-700 list-disc pl-4 leading-relaxed">
               {educationItems.map((item, idx) => (
                 <li key={idx}>{item}</li>
               ))}
             </ul>
           </div>
+
+          {/* Kejadian Serupa (Similar Events — tampil otomatis jika tersedia dari analitik ML) */}
+          {Array.isArray(similarEvents) && similarEvents.length > 0 && (
+            <div className="space-y-2 rounded-md bg-zinc-50 border border-zinc-200 p-3">
+              <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
+                <span>Kejadian Historis Serupa (Nearest Neighbors)</span>
+                <span className="text-[10px] font-semibold text-zinc-500 tabular-nums">
+                  {similarEvents.length} kejadian
+                </span>
+              </div>
+              <ul className="divide-y divide-zinc-200/80 text-[11px]">
+                {similarEvents.map((sim, idx) => (
+                  <li
+                    key={sim.id || idx}
+                    className="py-1.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-zinc-900 truncate">
+                        {sim.judul || sim.lokasi || "Kejadian Serupa"}
+                      </div>
+                      <div className="text-[10px] text-zinc-500 tabular-nums">
+                        M {sim.magnitude ?? "-"} SR · Kedalaman {sim.kedalaman ?? "-"} km
+                      </div>
+                    </div>
+                    {sim.similarity_score !== undefined &&
+                      sim.similarity_score !== null && (
+                        <span className="shrink-0 font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white border border-zinc-200 text-zinc-700 tabular-nums">
+                          {(Number(sim.similarity_score) * 100).toFixed(0)}%
+                        </span>
+                      )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Estimasi Keterpaparan Kabupaten Bogor (data-maben) */}
           {exposure && exposure.available && (
@@ -533,9 +594,9 @@ function DetailBody({
           )}
 
           {/* Checklist Kesiapsiagaan Warga Interaktif (Tersimpan di localStorage) */}
-          <div className="space-y-2.5 rounded-lg bg-emerald-50/60 border border-emerald-200 p-3">
+          <div className="space-y-2.5 rounded-lg bg-emerald-50/50 border border-emerald-200/80 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
                 <CheckSquare className="h-4 w-4 text-emerald-700 shrink-0" />
                 <span>Checklist Kesiapsiagaan Warga</span>
               </div>
@@ -544,7 +605,7 @@ function DetailBody({
                 <button
                   type="button"
                   onClick={handleResetChecklist}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-950 px-1.5 py-0.5 rounded hover:bg-emerald-100/70 transition-colors"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset</span>
@@ -552,17 +613,17 @@ function DetailBody({
               )}
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-medium text-slate-700">
+            <div className="space-y-1 tabular-nums">
+              <div className="flex items-center justify-between text-[11px] font-medium text-zinc-700">
                 <span>
-                  Progres kesiapan Anda:{" "}
-                  <strong>
+                  Progres kesiapan:{" "}
+                  <strong className="text-zinc-950">
                     {completedCount}/{totalChecklist} langkah
                   </strong>
                 </span>
                 <span className="font-bold text-emerald-800">{progressPct}%</span>
               </div>
-              <div className="h-2 w-full rounded-full bg-emerald-100 overflow-hidden">
+              <div className="h-1.5 w-full rounded-full bg-emerald-100 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-emerald-600 transition-all duration-300"
                   style={{ width: `${progressPct}%` }}
@@ -570,25 +631,25 @@ function DetailBody({
               </div>
             </div>
 
-            <div className="space-y-2 pt-1">
+            <div className="space-y-1.5 pt-0.5">
               {checklistItems.map((itemText, idx) => {
                 const isChecked = Boolean(checkedMap[itemText]);
                 return (
                   <label
                     key={`${locationId}-chk-${idx}`}
-                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer transition-colors text-xs leading-snug ${
+                    className={`flex items-start gap-2.5 min-h-[42px] px-3 py-2.5 rounded-md border cursor-pointer select-none transition-colors text-xs leading-snug ${
                       isChecked
-                        ? "bg-emerald-100/70 border-emerald-300 text-slate-700"
-                        : "bg-white border-slate-200 hover:border-emerald-400 text-slate-900"
+                        ? "bg-emerald-100/60 border-emerald-300 text-zinc-600"
+                        : "bg-white border-zinc-200 hover:border-emerald-400 hover:bg-emerald-50/30 text-zinc-900"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => handleToggleItem(itemText)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-400 text-emerald-700 focus:ring-emerald-600 shrink-0"
+                      className="mt-0.5 h-4 w-4 rounded border-zinc-400 text-emerald-700 focus:ring-emerald-600 shrink-0 cursor-pointer"
                     />
-                    <span className={isChecked ? "line-through text-slate-600" : ""}>
+                    <span className={isChecked ? "line-through text-zinc-500" : ""}>
                       {itemText}
                     </span>
                   </label>
@@ -596,7 +657,7 @@ function DetailBody({
               })}
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] text-emerald-900 pt-0.5">
+            <div className="flex items-center gap-1.5 text-[11px] text-emerald-900/90 pt-0.5">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
               <span>
                 Centang tersimpan otomatis di browser Anda untuk kajian lokasi ini.
@@ -617,6 +678,8 @@ export default function LocationDetailPanel({
   onChangeExposureRadius,
   mobileOpen,
   onCloseMobile,
+  inlineOnMobile = false,
+  embedded = false,
 }) {
   useEffect(() => {
     if (!mobileOpen) return undefined;
@@ -627,12 +690,30 @@ export default function LocationDetailPanel({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen, onCloseMobile]);
 
+  if (embedded) {
+    return (
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden bg-white">
+        <DetailBody
+          location={location}
+          meta={meta}
+          exposure={exposure}
+          exposureLoading={exposureLoading}
+          onChangeExposureRadius={onChangeExposureRadius}
+          onClose={onCloseMobile}
+          showCloseButton={false}
+        />
+      </div>
+    );
+  }
+
   return (
     <>
-      {/* Desktop: Panel Sisi Kanan */}
+      {/* Panel Sisi Kanan (juga tampil inline di mobile jika inlineOnMobile aktif) */}
       <aside
         aria-label="Panel Detail Kejadian Gempa"
-        className="hidden lg:flex lg:flex-col rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden max-h-[710px]"
+        className={`${
+          inlineOnMobile ? "flex flex-col" : "hidden lg:flex lg:flex-col"
+        } rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(9,9,11,0.05)] overflow-hidden h-[600px] lg:h-[670px] min-h-0`}
       >
         <DetailBody
           location={location}
@@ -646,7 +727,7 @@ export default function LocationDetailPanel({
       </aside>
 
       {/* Mobile & Tablet: Modal Overlay saat Marker/Baris Diklik */}
-      {mobileOpen && location && (
+      {!inlineOnMobile && mobileOpen && location && (
         <div
           role="dialog"
           aria-modal="true"

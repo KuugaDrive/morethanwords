@@ -835,5 +835,411 @@ class MagmaAPIClient:
             "source_meta": source_meta,
         }
 
+    async def fetch_geohazard_location(
+        self,
+        lat: float,
+        lng: float,
+        ttl_seconds: int = 3600,
+    ) -> dict[str, Any]:
+        """
+        Point-in-polygon zonasi multi-bencana geologi resmi PVMBG (tanpa token):
+        Gunung Api (KRB), Gerakan Tanah, Gempabumi (KRB), dan Tsunami.
+        """
+        cache_key = f"magma:geohazard:loc:{lat:.4f}:{lng:.4f}"
+        try:
+            cached_raw = await self._redis.get(cache_key)
+            if cached_raw:
+                cached = json.loads(cached_raw)
+                return {
+                    "lat": round(lat, 5),
+                    "lng": round(lng, 5),
+                    "source": "MAGMA Indonesia, PVMBG (Geospatial API)",
+                    "fetched_at": cached["fetched_at"],
+                    "cache_hit": True,
+                    "data": cached["data"],
+                }
+        except (RedisError, json.JSONDecodeError, KeyError):
+            pass
+
+        url = f"{self._normalized_base_url()}/api/public/geohazard/my-location"
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as client:
+                response = await client.get(
+                    url,
+                    params={"lat": round(lat, 6), "lng": round(lng, 6)},
+                    headers={"Accept": "application/json"},
+                )
+        except httpx.TimeoutException:
+            raise RuntimeError(
+                "Permintaan zonasi bahaya geologi ke server PVMBG melewati batas waktu."
+            ) from None
+        except httpx.RequestError:
+            raise RuntimeError(
+                "Gagal terhubung ke Geospatial API PVMBG."
+            ) from None
+
+        if response.status_code == 400:
+            raise ValueError(
+                "Koordinat berada di luar jangkauan wilayah Indonesia (lat -11.5..6.5, lng 94.5..141.5)."
+            )
+        if response.status_code == 429:
+            raise RuntimeError(
+                "Batas rate limit Geospatial API PVMBG tercapai (HTTP 429). Coba lagi sesaat lagi."
+            )
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Geospatial API PVMBG mengembalikan kesalahan (HTTP {response.status_code})."
+            )
+
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise RuntimeError(
+                "Respons Geospatial API PVMBG bukan JSON yang valid."
+            ) from exc
+
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+            raise RuntimeError(
+                "Struktur respons Geospatial API PVMBG tidak sesuai skema."
+            )
+
+        fetched_at = self._now_wib_iso()
+        data = payload["data"]
+
+        try:
+            await self._redis.set(
+                cache_key,
+                json.dumps({"data": data, "fetched_at": fetched_at}),
+                ex=ttl_seconds,
+            )
+        except RedisError:
+            pass
+
+        return {
+            "lat": round(lat, 5),
+            "lng": round(lng, 5),
+            "source": "MAGMA Indonesia, PVMBG (Geospatial API)",
+            "fetched_at": fetched_at,
+            "cache_hit": False,
+            "data": data,
+        }
+
+    async def fetch_ground_movements(
+        self,
+        search: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        ttl_seconds: int | None = None,
+    ) -> dict[str, Any]:
+        """
+        Mengambil daftar Laporan Tanggapan & Penyelidikan Gerakan Tanah resmi PVMBG
+        dari `/api/v2/ground-movement/filter` dengan cache Valkey.
+        """
+        ttl = ttl_seconds or settings.cache_ttl_seconds
+        normalized_search = (search or "").strip()
+        cache_key = (
+            f"magma:data:gm:{start_date or 'all'}:{end_date or 'all'}:"
+            f"{normalized_search.lower() if normalized_search else 'all'}"
+        )
+
+        try:
+            cached_raw = await self._redis.get(cache_key)
+            if cached_raw:
+                cached = json.loads(cached_raw)
+                return {
+                    "data": cached["data"],
+                    "fetched_at": cached["fetched_at"],
+                    "cache_hit": True,
+                    "cache_ttl_seconds": ttl,
+                    "source_meta": cached.get("source_meta", {}),
+                }
+        except (RedisError, json.JSONDecodeError, KeyError):
+            pass
+
+        token = await self.get_bearer_token()
+        url = f"{self._normalized_base_url()}/api/v2/ground-movement/filter"
+        params: dict[str, Any] = {"page": 1}
+        if normalized_search:
+            params["search"] = normalized_search
+        if start_date:
+            params["start_date"] = start_date
+        if end_date:
+            params["end_date"] = end_date
+
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.get(
+                    url,
+                    params=params,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/json",
+                    },
+                )
+        except httpx.TimeoutException:
+            raise RuntimeError(
+                "Permintaan laporan gerakan tanah ke MAGMA API melewati batas waktu."
+            ) from None
+        except httpx.RequestError:
+            raise RuntimeError(
+                "Gagal terhubung ke endpoint gerakan tanah MAGMA API."
+            ) from None
+
+        if response.status_code == 401:
+            try:
+                await self._redis.delete(self.TOKEN_KEY)
+            except RedisError:
+                pass
+            raise RuntimeError("Sesi token MAGMA API tidak valid atau kedaluwarsa (HTTP 401).")
+        if response.status_code == 429:
+            raise RuntimeError("Rate limit MAGMA API tercapai (HTTP 429). Coba lagi sesaat lagi.")
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"MAGMA API mengembalikan kesalahan (HTTP {response.status_code}) saat mengambil laporan gerakan tanah."
+            )
+
+        payload = response.json()
+        raw_items = payload.get("data") if isinstance(payload, dict) else []
+        if not isinstance(raw_items, list):
+            raw_items = []
+
+        meta_obj = payload.get("meta") if isinstance(payload, dict) else {}
+        source_meta = {
+            "pages_fetched": 1,
+            "total_available": int((meta_obj or {}).get("total") or len(raw_items)),
+            "mode": "live_magma_v2",
+            "search": normalized_search or None,
+        }
+        fetched_at = self._now_wib_iso()
+
+        try:
+            await self._redis.set(
+                cache_key,
+                json.dumps(
+                    {
+                        "data": raw_items,
+                        "fetched_at": fetched_at,
+                        "source_meta": source_meta,
+                    }
+                ),
+                ex=ttl,
+            )
+        except RedisError:
+            pass
+
+        return {
+            "data": raw_items,
+            "fetched_at": fetched_at,
+            "cache_hit": False,
+            "cache_ttl_seconds": ttl,
+            "source_meta": source_meta,
+        }
+
+    async def fetch_ground_movement_detail(
+        self,
+        report_id: str,
+        ttl_seconds: int = 1800,
+    ) -> dict[str, Any]:
+        """
+        Mengambil detail penuh laporan penyelidikan/tanggapan gerakan tanah resmi PVMBG
+        (`/api/v2/ground-movement/{id}`) dengan sanitasi teks anti-XSS & cache Valkey 30 menit.
+        """
+        clean_id = report_id.strip()
+        cache_key = f"magma:data:gm:detail:{clean_id}"
+        try:
+            cached_raw = await self._redis.get(cache_key)
+            if cached_raw:
+                cached = json.loads(cached_raw)
+                return {
+                    "data": cached["data"],
+                    "fetched_at": cached["fetched_at"],
+                    "cache_hit": True,
+                    "cache_ttl_seconds": ttl_seconds,
+                }
+        except (RedisError, json.JSONDecodeError, KeyError):
+            pass
+
+        token = await self.get_bearer_token()
+        url = f"{self._normalized_base_url()}/api/v2/ground-movement/{clean_id}"
+
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                response = await client.get(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/json",
+                    },
+                )
+        except httpx.TimeoutException:
+            raise RuntimeError(
+                "Permintaan detail laporan gerakan tanah ke MAGMA API melewati batas waktu."
+            ) from None
+        except httpx.RequestError:
+            raise RuntimeError(
+                "Gagal terhubung ke endpoint detail gerakan tanah MAGMA API."
+            ) from None
+
+        if response.status_code == 404:
+            raise ValueError("Laporan gerakan tanah tidak ditemukan.")
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"MAGMA API mengembalikan kesalahan (HTTP {response.status_code}) saat mengambil detail gerakan tanah."
+            )
+
+        payload = response.json()
+        raw_data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(raw_data, dict):
+            raise RuntimeError("Struktur respons detail gerakan tanah MAGMA API tidak valid.")
+
+        laporan = raw_data.get("laporan") or {}
+        rek_list = raw_data.get("rekomendasi") or []
+        rek_html = "\n".join(str(x) for x in rek_list) if isinstance(rek_list, list) else str(rek_list or "")
+
+        enriched_detail = {
+            **raw_data,
+            "deskripsi_text": clean_html_to_text(laporan.get("deskripsi")),
+            "rekomendasi_text": clean_html_to_text(rek_html),
+        }
+        fetched_at = self._now_wib_iso()
+
+        try:
+            await self._redis.set(
+                cache_key,
+                json.dumps({"data": enriched_detail, "fetched_at": fetched_at}),
+                ex=ttl_seconds,
+            )
+        except RedisError:
+            pass
+
+        return {
+            "data": enriched_detail,
+            "fetched_at": fetched_at,
+            "cache_hit": False,
+            "cache_ttl_seconds": ttl_seconds,
+        }
+
+    async def fetch_volcano_var_list(
+        self,
+        ttl_seconds: int = 600,
+    ) -> dict[str, Any]:
+        """
+        Mengambil Laporan Aktivitas Gunung Api (VAR) terbaru untuk seluruh gunung api
+        Indonesia dari `/api/v2/volcano/var` dengan cache Valkey 10 menit.
+        """
+        cache_key = "magma:data:volcano:var:all"
+        try:
+            cached_raw = await self._redis.get(cache_key)
+            if cached_raw:
+                cached = json.loads(cached_raw)
+                return {
+                    "data": cached["data"],
+                    "fetched_at": cached["fetched_at"],
+                    "cache_hit": True,
+                    "cache_ttl_seconds": ttl_seconds,
+                }
+        except (RedisError, json.JSONDecodeError, KeyError):
+            pass
+
+        token = await self.get_bearer_token()
+        url = f"{self._normalized_base_url()}/api/v2/volcano/var"
+
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                response = await client.get(
+                    url,
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Accept": "application/json",
+                    },
+                )
+        except httpx.TimeoutException:
+            raise RuntimeError(
+                "Permintaan laporan VAR gunung api ke MAGMA API melewati batas waktu."
+            ) from None
+        except httpx.RequestError:
+            raise RuntimeError(
+                "Gagal terhubung ke endpoint VAR gunung api MAGMA API."
+            ) from None
+
+        if response.status_code == 401:
+            try:
+                await self._redis.delete(self.TOKEN_KEY)
+            except RedisError:
+                pass
+            raise RuntimeError("Sesi token MAGMA API tidak valid atau kedaluwarsa (HTTP 401).")
+        if response.status_code == 429:
+            raise RuntimeError("Rate limit MAGMA API tercapai (HTTP 429). Coba lagi sesaat lagi.")
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"MAGMA API mengembalikan kesalahan (HTTP {response.status_code}) saat mengambil VAR gunung api."
+            )
+
+        raw_list = response.json()
+        if not isinstance(raw_list, list):
+            raise RuntimeError("Struktur respons VAR gunung api MAGMA API bukan array JSON.")
+
+        status_labels = {
+            1: "Level I (Normal)",
+            2: "Level II (Waspada)",
+            3: "Level III (Siaga)",
+            4: "Level IV (Awas)",
+        }
+
+        cleaned: list[dict[str, Any]] = []
+        for item in raw_list:
+            if not isinstance(item, dict):
+                continue
+            ga = item.get("gunung_api") or {}
+            lt = item.get("laporan_terakhir") or {}
+            vis = lt.get("visual") or {}
+            klim = lt.get("klimatologi") or {}
+            gempa = lt.get("gempa") or {}
+            status_num = int(ga.get("status") or 1)
+
+            cleaned.append(
+                {
+                    "gunung_api": {
+                        **ga,
+                        "status_label": status_labels.get(status_num, f"Level {status_num}"),
+                    },
+                    "laporan_terakhir": {
+                        "noticenumber": lt.get("noticenumber"),
+                        "tanggal": lt.get("tanggal"),
+                        "dibuat_oleh": lt.get("dibuat_oleh"),
+                        "visual_deskripsi": html.unescape(str(vis.get("deskripsi") or "")).strip(),
+                        "visual_lainnya": html.unescape(str(vis.get("lainnya") or "")).strip(),
+                        "visual_foto": vis.get("foto"),
+                        "klimatologi_deskripsi": html.unescape(str(klim.get("deskripsi") or "")).strip(),
+                        "gempa_deskripsi": [
+                            html.unescape(str(g)).strip()
+                            for g in (gempa.get("deskripsi") or [])
+                            if str(g).strip()
+                        ],
+                        "rekomendasi_text": html.unescape(str(lt.get("rekomendasi") or "")).strip(),
+                    },
+                    "url": item.get("url"),
+                    "share": item.get("share"),
+                }
+            )
+
+        fetched_at = self._now_wib_iso()
+
+        try:
+            await self._redis.set(
+                cache_key,
+                json.dumps({"data": cleaned, "fetched_at": fetched_at}),
+                ex=ttl_seconds,
+            )
+        except RedisError:
+            pass
+
+        return {
+            "data": cleaned,
+            "fetched_at": fetched_at,
+            "cache_hit": False,
+            "cache_ttl_seconds": ttl_seconds,
+        }
+
 
 magma_client = MagmaAPIClient()

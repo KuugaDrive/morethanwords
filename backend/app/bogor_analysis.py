@@ -20,43 +20,43 @@ BOGOR_ZONE_PROFILES: dict[int, dict[str, Any]] = {
         "fill_color": "#22c55e",
         "summary": (
             "Zona dengan kepadatan penduduk dan bangunan relatif rendah di Kabupaten Bogor. "
-            "Fokus pada literasi kebencanaan warga desa, pemetaan jalur aman lereng/tebing, "
-            "dan pemantauan kanal resmi MAGMA/BPBD."
+            "Fokus pada literasi kebencanaan warga desa, pemantauan potensi gerakan tanah, "
+            "dan kanal resmi PVMBG/MAGMA serta BPBD."
         ),
         "recommended_actions": [
             "Sosialisasi teknik Drop-Cover-Hold On di tingkat RT/RW dan sekolah setempat.",
-            "Identifikasi area lereng curam rawan gerakan tanah/longsor ikutan pascagempa.",
+            "Pantau zona kerentanan gerakan tanah/longsor terutama saat curah hujan tinggi.",
             "Pastikan jalur komunikasi darurat ke posko desa dan BPBD Kabupaten Bogor aktif.",
         ],
     },
     1: {
         "zone_code": "ZONA-2",
-        "zone_label": "Kesiapsiagaan Menengah (Permukiman Berkembang / Akses RS Terbatas)",
+        "zone_label": "Zona Bahaya Geologi PVMBG & Akses RS Terbatas",
         "color": "#d97706",
         "fill_color": "#f59e0b",
         "summary": (
-            "Zona permukiman menengah atau wilayah dengan jarak relatif jauh ke rumah sakit rujukan. "
-            "Fokus pada penguatan fasilitas kesehatan tingkat pertama (puskesmas), pemeriksaan struktur "
-            "bangunan sekolah/rumah, dan kesiapan logistik darurat mandiri."
+            "Zona dengan kerentanan gerakan tanah menengah–tinggi, kawasan rawan Gunung Salak/Gede, "
+            "atau jarak lebih jauh ke RS rujukan. Fokus pada mitigasi longsor/erupsi, penguatan "
+            "puskesmas setempat, dan rute evakuasi desa."
         ),
         "recommended_actions": [
-            "Siapkan titik kumpul aman dan jalur evakuasi warga menuju fasilitas kesehatan terdekat.",
-            "Lakukan audit sederhana struktur bangunan sekolah dan rumah tinggal tidak bertingkat.",
+            "Kenali zona gerakan tanah PVMBG dan KRB Gunung Salak/Gede di sekitar permukiman.",
+            "Siapkan titik kumpul aman jauh dari tebing curam, alur sungai/lahar, dan bangunan rentan.",
             "Sediakan Tas Siaga Bencana dan P3K mandiri mengingat jarak ke RS rujukan lebih jauh.",
         ],
     },
     2: {
         "zone_code": "ZONA-3",
-        "zone_label": "Prioritas Tinggi (Kepadatan Penduduk & Bangunan Tinggi)",
+        "zone_label": "Prioritas Tinggi (Kepadatan & Multi-Bahaya PVMBG Tinggi)",
         "color": "#dc2626",
         "fill_color": "#ef4444",
         "summary": (
-            "Zona dengan konsentrasi penduduk, tapak bangunan, dan sekolah paling padat di Kabupaten Bogor "
-            "serta paparan seismik signifikan. Memerlukan prioritas simulasi evakuasi berkala, "
-            "manajemen kerumunan, dan rencana kontinjensi fasilitas publik."
+            "Zona dengan konsentrasi penduduk, bangunan, dan sekolah paling padat di Kabupaten Bogor "
+            "yang tumpang-tindih dengan KRB Gempabumi/Gerakan Tanah PVMBG. Memerlukan prioritas "
+            "simulasi evakuasi berkala dan rencana kontinjensi fasilitas publik."
         ),
         "recommended_actions": [
-            "Prioritaskan simulasi evakuasi gempa rutin di sekolah, perkantoran, dan permukiman padat.",
+            "Prioritaskan simulasi evakuasi gempa & longsor rutin di sekolah, perkantoran, dan permukiman padat.",
             "Tetapkan ruang terbuka aman sebagai Tempat Evakuasi Sementara (TES) yang bebas reruntuhan.",
             "Koordinasikan rencana kontinjensi cepat antara BPBD Kab. Bogor, RS rujukan, dan relawan kecamatan.",
         ],
@@ -146,6 +146,26 @@ class BogorDataset:
                 for c in self.cells
             ],
             dtype=float,
+        )
+
+        # Vektor zonasi multi-bahaya resmi PVMBG (Geospatial API: Gerakan Tanah, KRB Gempa, KRB Gunung Api)
+        self.cell_gm_level = np.array(
+            [int(c.get("pvmbg_gm_level") or 0) for c in self.cells], dtype=float
+        )
+        self.cell_eq_level = np.array(
+            [int(c.get("pvmbg_eq_level") or 0) for c in self.cells], dtype=float
+        )
+        self.cell_volc_krb = np.array(
+            [int(c.get("pvmbg_volcano_krb") or 0) for c in self.cells], dtype=float
+        )
+        self.has_pvmbg_zonation = bool(
+            np.any(self.cell_gm_level > 0) or np.any(self.cell_eq_level > 0)
+        )
+        # Indeks gabungan Multi-Bahaya Geologi PVMBG (0..1): 45% Gerakan Tanah + 30% KRB Gempa + 25% KRB Gunung Api
+        self.cell_pvmbg_hazard = (
+            0.45 * (self.cell_gm_level / 4.0)
+            + 0.30 * (self.cell_eq_level / 3.0)
+            + 0.25 * (self.cell_volc_krb / 3.0)
         )
 
         self.total_population = float(self.summary.get("totals", {}).get("population", 0))
@@ -415,7 +435,8 @@ def run_bogor_zone_clustering(
 ) -> dict[str, Any]:
     """
     Menjalankan K-Means clustering pada 812 zona grid (~2 km x 2 km) Kabupaten Bogor
-    menggabungkan data keterpaparan (data-maben) + paparan seismik historis (MAGMA).
+    menggabungkan data keterpaparan (data-maben) + zonasi multi-bahaya resmi PVMBG
+    (Gerakan Tanah, KRB Gunung Api Salak/Gede, KRB Gempabumi) + paparan seismik MAGMA.
     """
     ds = get_bogor_dataset()
     if not ds.available or len(ds.cells) == 0:
@@ -433,7 +454,24 @@ def run_bogor_zone_clustering(
     hosp_km = ds.cell_hosp_km
 
     include_seismic = used_eq_count > 0 and float(np.std(seismic_scores)) > 1e-9
-    if include_seismic:
+    include_pvmbg = ds.has_pvmbg_zonation and float(np.std(ds.cell_pvmbg_hazard)) > 1e-9
+
+    if include_pvmbg:
+        pvmbg_hazard = ds.cell_pvmbg_hazard
+        X = np.column_stack([sqrt_pop, sqrt_bld, hosp_km, pvmbg_hazard])
+        feature_names = [
+            "sqrt_population",
+            "sqrt_building_count",
+            "nearest_hospital_km",
+            "pvmbg_multihazard_index",
+        ]
+        feature_labels = [
+            "Kepadatan Penduduk (√jiwa)",
+            "Kepadatan Bangunan (√unit)",
+            "Jarak ke RS Terdekat (km)",
+            "Zonasi Multi-Bahaya PVMBG (Longsor + KRB Gempa + G. Api)",
+        ]
+    elif include_seismic:
         log_seismic = np.log1p(seismic_scores * 10.0)
         X = np.column_stack([sqrt_pop, sqrt_bld, hosp_km, log_seismic])
         feature_names = [
@@ -464,8 +502,18 @@ def run_bogor_zone_clustering(
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
-    # Skor prioritas kesiapsiagaan gabungan (kepadatan penduduk & bangunan + jarak RS + seismik)
-    if include_seismic:
+    # Skor prioritas kesiapsiagaan gabungan (Exposure data-maben × Multi-Hazard PVMBG)
+    if include_pvmbg:
+        priority_scores = (
+            0.35 * X_scaled[:, 0]
+            + 0.30 * X_scaled[:, 1]
+            + 0.10 * X_scaled[:, 2]
+            + 0.25 * X_scaled[:, 3]
+        )
+        priority_formula = (
+            "0.35*z(√pop) + 0.30*z(√bld) + 0.10*z(jarak_RS) + 0.25*z(multi_bahaya_PVMBG)"
+        )
+    elif include_seismic:
         priority_scores = (
             0.40 * X_scaled[:, 0]
             + 0.35 * X_scaled[:, 1]
@@ -518,6 +566,10 @@ def run_bogor_zone_clustering(
                 "avg_buildings_per_cell": round(float(np.mean(ds.cell_blds[mask])), 1),
                 "avg_nearest_hospital_km": round(float(np.mean(ds.cell_hosp_km[mask])), 2),
                 "avg_priority_score": round(float(np.mean(priority_scores[mask])), 3),
+                "avg_pvmbg_hazard_index": round(float(np.mean(ds.cell_pvmbg_hazard[mask])), 3),
+                "high_gm_cells": int(np.sum(ds.cell_gm_level[mask] >= 4)),
+                "volcano_krb_cells": int(np.sum(ds.cell_volc_krb[mask] > 0)),
+                "high_eq_krb_cells": int(np.sum(ds.cell_eq_level[mask] >= 3)),
                 **profile,
             }
         )
@@ -531,6 +583,11 @@ def run_bogor_zone_clustering(
         profile = _build_zone_profile(cid, k)
         p_score = round(float(priority_scores[idx]), 3)
         s_score = round(float(seismic_scores[idx]), 4)
+        mh_score = round(float(ds.cell_pvmbg_hazard[idx]), 3)
+
+        gm_level = int(cell.get("pvmbg_gm_level") or 0)
+        volc_krb = int(cell.get("pvmbg_volcano_krb") or 0)
+        eq_level = int(cell.get("pvmbg_eq_level") or 0)
 
         zones_out.append(
             {
@@ -547,6 +604,13 @@ def run_bogor_zone_clustering(
                 "gov_offices": cell["gov_offices"],
                 "nearest_hospital_km": cell["nearest_hospital_km"],
                 "nearest_hospital_name": cell["nearest_hospital_name"],
+                "pvmbg_gm_label": cell.get("pvmbg_gm_label"),
+                "pvmbg_gm_level": gm_level,
+                "pvmbg_volcano_name": cell.get("pvmbg_volcano_name"),
+                "pvmbg_volcano_krb": volc_krb,
+                "pvmbg_eq_class": cell.get("pvmbg_eq_class"),
+                "pvmbg_eq_level": eq_level,
+                "pvmbg_multihazard_index": mh_score,
                 "seismic_exposure_index": s_score,
                 "priority_score": p_score,
                 "cluster_id": cid,
@@ -571,6 +635,11 @@ def run_bogor_zone_clustering(
                 "hosp_km_sum": 0.0,
                 "high_priority_cells": 0,
                 "high_priority_population": 0,
+                "high_gm_cells": 0,
+                "med_gm_cells": 0,
+                "volcano_krb_cells": 0,
+                "volcano_names": set(),
+                "high_eq_krb_cells": 0,
             }
             district_map[dname] = d_entry
 
@@ -585,12 +654,36 @@ def run_bogor_zone_clustering(
         if cid == k - 1:
             d_entry["high_priority_cells"] += 1
             d_entry["high_priority_population"] += int(cell["population"])
+        if gm_level >= 4:
+            d_entry["high_gm_cells"] += 1
+        elif gm_level == 3:
+            d_entry["med_gm_cells"] += 1
+        if volc_krb > 0:
+            d_entry["volcano_krb_cells"] += 1
+            if cell.get("pvmbg_volcano_name"):
+                d_entry["volcano_names"].add(cell["pvmbg_volcano_name"])
+        if eq_level >= 3:
+            d_entry["high_eq_krb_cells"] += 1
 
     district_summary = []
     for d in district_map.values():
         cnt = max(1, d["cell_count"])
         avg_prio = round(d["priority_sum"] / cnt, 3)
         avg_hkm = round(d["hosp_km_sum"] / cnt, 2)
+
+        hazard_tags: list[str] = []
+        if d["volcano_krb_cells"] > 0:
+            vnames = "/".join(sorted(d["volcano_names"])) or "G. Api"
+            hazard_tags.append(f"KRB {vnames}")
+        if d["high_gm_cells"] > 0:
+            hazard_tags.append(f"Longsor Tinggi ({d['high_gm_cells']})")
+        elif d["med_gm_cells"] > 0:
+            hazard_tags.append("Longsor Menengah")
+        if d["high_eq_krb_cells"] > 0:
+            hazard_tags.append(f"KRB Gempa Tinggi ({d['high_eq_krb_cells']})")
+        if not hazard_tags:
+            hazard_tags.append("KRB Gempa Menengah")
+
         district_summary.append(
             {
                 "district": d["district"],
@@ -604,6 +697,10 @@ def run_bogor_zone_clustering(
                 "avg_priority_score": avg_prio,
                 "high_priority_cells": d["high_priority_cells"],
                 "high_priority_population": d["high_priority_population"],
+                "high_gm_cells": d["high_gm_cells"],
+                "volcano_krb_cells": d["volcano_krb_cells"],
+                "high_eq_krb_cells": d["high_eq_krb_cells"],
+                "pvmbg_hazard_tags": hazard_tags,
             }
         )
 
@@ -615,6 +712,15 @@ def run_bogor_zone_clustering(
     return {
         "available": True,
         "summary": ds.summary,
+        "pvmbg_geohazard": ds.summary.get("pvmbg_geohazard"),
+        "wms_config": {
+            "url": "https://vsi.esdm.go.id/data/api/public/geohazard/map-layer/wms",
+            "layer": "stakeholder_pvmbg:Jabar_Zonasi",
+            "version": "1.1.1",
+            "format": "image/png",
+            "transparent": True,
+            "tiled": True,
+        },
         "boundary": ds.boundary,
         "facilities": {
             "counts": ds.facility_counts,
@@ -634,8 +740,33 @@ def run_bogor_zone_clustering(
             "silhouette_score": sil_score,
             "magma_earthquakes_integrated": used_eq_count,
             "seismic_feature_active": include_seismic,
+            "pvmbg_multihazard_active": include_pvmbg,
         },
         "zone_clusters": zone_clusters,
         "district_summary": district_summary,
         "zones": zones_out,
+    }
+
+
+def lookup_nearest_bogor_cell(lat: float, lon: float) -> dict[str, Any] | None:
+    """Mencari sel grid keterpaparan Kabupaten Bogor terdekat (dalam radius <= 3 km)."""
+    ds = get_bogor_dataset()
+    if not ds.available or len(ds.cells) == 0:
+        return None
+    dists = _haversine_km_vec(lat, lon, ds.cell_lats, ds.cell_lons)
+    nearest_idx = int(np.argmin(dists))
+    min_dist = float(dists[nearest_idx])
+    if min_dist > 3.0:
+        return None
+    cell = ds.cells[nearest_idx]
+    return {
+        "grid_id": cell["id"],
+        "distance_km": round(min_dist, 2),
+        "district": cell["district"],
+        "population": cell["population"],
+        "building_count": cell["building_count"],
+        "schools": cell["schools"],
+        "hospitals": cell["hospitals"],
+        "nearest_hospital_km": cell["nearest_hospital_km"],
+        "nearest_hospital_name": cell["nearest_hospital_name"],
     }

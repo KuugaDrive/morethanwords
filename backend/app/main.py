@@ -8,6 +8,7 @@ from app.bogor_analysis import (
     attach_bogor_exposure_to_records,
     compute_earthquake_exposure,
     get_bogor_dataset,
+    lookup_nearest_bogor_cell,
     run_bogor_zone_clustering,
 )
 from app.clustering import run_earthquake_clustering
@@ -331,3 +332,194 @@ async def get_bogor_earthquake_exposure(
         depth_km=depth_km,
         radius_km=radius_km,
     )
+
+
+@app.get("/api/v1/geohazard/location")
+async def get_geohazard_location(
+    lat: float = Query(..., ge=-11.5, le=6.5, description="Lintang koordinat Indonesia (-11.5 s.d. 6.5)"),
+    lng: float = Query(..., ge=94.5, le=141.5, description="Bujur koordinat Indonesia (94.5 s.d. 141.5)"),
+):
+    """
+    Proxy point-in-polygon PVMBG Geospatial API (`/api/public/geohazard/my-location`):
+    mengembalikan zonasi resmi Gunung Api (KRB), Gerakan Tanah, Gempabumi (KRB), dan Tsunami
+    beserta konteks keterpaparan grid Kabupaten Bogor jika titik berada di wilayah Bogor.
+    """
+    try:
+        result = await magma_client.fetch_geohazard_location(lat=lat, lng=lng)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Gagal mengambil zonasi multi-bahaya geologi dari PVMBG.",
+        ) from exc
+
+    bogor_cell = lookup_nearest_bogor_cell(lat=lat, lon=lng)
+    return {
+        **result,
+        "bogor_grid_exposure": bogor_cell,
+    }
+
+
+@app.get("/api/v1/ground-movement")
+async def get_ground_movement_reports(
+    search: str | None = Query(
+        default=settings.default_earthquake_search,
+        max_length=100,
+        description="Filter wilayah/kata kunci laporan gerakan tanah PVMBG (default: 'Bogor', kosong = nasional).",
+    ),
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+):
+    """
+    Mengambil daftar Laporan Tanggapan & Penyelidikan Geologi Gerakan Tanah resmi PVMBG
+    (`/api/v2/ground-movement/filter`) beserta konteks keterpaparan Kab. Bogor bila tersedia koordinat.
+    """
+    resolved_start, resolved_end = _resolve_date_range(start_date, end_date)
+    normalized_search = (search or "").strip() or None
+    try:
+        result = await magma_client.fetch_ground_movements(
+            search=normalized_search,
+            start_date=resolved_start,
+            end_date=resolved_end,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Gagal mengambil laporan gerakan tanah dari MAGMA API.",
+        ) from exc
+
+    enriched_records: list[dict[str, Any]] = []
+    for rec in result.get("data") or []:
+        item = dict(rec)
+        lat = rec.get("latitude")
+        lon = rec.get("longitude")
+        try:
+            lat_f = float(lat) if lat is not None else None
+            lon_f = float(lon) if lon is not None else None
+        except (TypeError, ValueError):
+            lat_f, lon_f = None, None
+
+        if lat_f and lon_f and abs(lat_f) > 0.1 and abs(lon_f) > 0.1:
+            item["bogor_exposure"] = compute_earthquake_exposure(
+                lat=lat_f,
+                lon=lon_f,
+                radius_km=10.0,
+            )
+        else:
+            item["bogor_exposure"] = None
+        enriched_records.append(item)
+
+    return {
+        "meta": build_attribution(
+            fetched_at=result["fetched_at"],
+            cache_hit=result["cache_hit"],
+            ttl_seconds=result["cache_ttl_seconds"],
+            search=normalized_search,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            source_meta=result.get("source_meta"),
+        ),
+        "records": enriched_records,
+    }
+
+
+@app.get("/api/v1/ground-movement/{report_id}")
+async def get_ground_movement_report_detail(report_id: str):
+    """Mengambil isi lengkap (narasi geologi & rekomendasi teknis) laporan gerakan tanah resmi PVMBG."""
+    try:
+        result = await magma_client.fetch_ground_movement_detail(report_id=report_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Gagal mengambil detail laporan gerakan tanah dari MAGMA API.",
+        ) from exc
+
+    return {
+        "meta": build_attribution(
+            fetched_at=result["fetched_at"],
+            cache_hit=result["cache_hit"],
+            ttl_seconds=result["cache_ttl_seconds"],
+        ),
+        "detail": result["data"],
+    }
+
+
+@app.get("/api/v1/volcanoes/var")
+async def get_volcano_var_reports(
+    scope: str = Query(
+        default="bogor_regional",
+        description="'bogor_regional' (Salak, Gede & Jabar/Selat Sunda) atau 'all' (seluruh Indonesia).",
+    ),
+):
+    """
+    Mengambil Laporan Aktivitas Gunung Api (VAR 24 jam/6 jam) resmi PVMBG (`/api/v2/volcano/var`)
+    beserta estimasi keterpaparan Kabupaten Bogor untuk Gunung Salak (SAL) dan Gunung Gede (GED).
+    """
+    try:
+        result = await magma_client.fetch_volcano_var_list()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Gagal mengambil laporan aktivitas gunung api (VAR) dari MAGMA API.",
+        ) from exc
+
+    all_vars = result.get("data") or []
+    priority_order = ["SAL", "GED", "TPR", "PAP", "GUN", "CER", "GAL", "KRA"]
+
+    if scope == "bogor_regional":
+        filtered = [
+            v for v in all_vars
+            if (v.get("gunung_api") or {}).get("code") in priority_order
+        ]
+        filtered.sort(
+            key=lambda v: priority_order.index((v.get("gunung_api") or {}).get("code"))
+        )
+    else:
+        filtered = sorted(
+            all_vars,
+            key=lambda v: (
+                0 if (v.get("gunung_api") or {}).get("code") in ("SAL", "GED") else 1,
+                -int((v.get("gunung_api") or {}).get("status") or 1),
+                str((v.get("gunung_api") or {}).get("nama") or ""),
+            ),
+        )
+
+    enriched: list[dict[str, Any]] = []
+    for v in filtered:
+        item = dict(v)
+        ga = v.get("gunung_api") or {}
+        code = ga.get("code")
+        coords = ga.get("koordinat") or {}
+        lat = coords.get("latitude")
+        lon = coords.get("longitude")
+        item["is_bogor_border"] = code in ("SAL", "GED")
+        if code in ("SAL", "GED") and lat is not None and lon is not None:
+            item["bogor_exposure"] = compute_earthquake_exposure(
+                lat=lat,
+                lon=lon,
+                radius_km=10.0 if code == "SAL" else 15.0,
+            )
+        else:
+            item["bogor_exposure"] = None
+        enriched.append(item)
+
+    return {
+        "meta": build_attribution(
+            fetched_at=result["fetched_at"],
+            cache_hit=result["cache_hit"],
+            ttl_seconds=result["cache_ttl_seconds"],
+            source_meta={"total_indonesia": len(all_vars), "scope": scope},
+        ),
+        "records": enriched,
+    }

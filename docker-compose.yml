@@ -46,9 +46,10 @@ services:
       dockerfile: Dockerfile
     container_name: geocluster_frontend
     restart: unless-stopped
-    # Frontend TIDAK menerima .env, hanya alamat API backend lokal kita
+    # Frontend TIDAK menerima .env; request /api diteruskan via Vite proxy ke container backend
     environment:
-      - VITE_API_BASE_URL=http://localhost:8000
+      - VITE_API_BASE_URL=
+      - API_PROXY_TARGET=http://backend:8000
     ports:
       - "5173:5173"
     volumes:

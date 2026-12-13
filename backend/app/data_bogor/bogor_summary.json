@@ -46,7 +46,102 @@
       "layer": "Fasilitas Publik",
       "source": "OpenStreetMap & Disdik Jabar 2025",
       "file": "Fasilitas_KAB_Bogor.geojson"
+    },
+    {
+      "layer": "Zonasi Multi-Bahaya Geologi",
+      "source": "PVMBG / MAGMA Geospatial API (Gerakan Tanah, KRB Gunung Api, KRB Gempa)",
+      "file": "/api/public/geohazard/my-location & WMS Jabar_Zonasi"
     }
   ],
-  "generated_at": "2026-12-12T17:19:50.995Z"
+  "generated_at": "2026-12-12T17:19:50.995Z",
+  "pvmbg_geohazard": {
+    "enriched_at": "2026-12-13T04:33:10+00:00",
+    "enriched_cells": 812,
+    "failed_cells": 0,
+    "ground_movement": [
+      {
+        "level_label": "Tinggi",
+        "level_rank": 4,
+        "cells": 66,
+        "population": 93100,
+        "buildings": 12519
+      },
+      {
+        "level_label": "Alur Aliran Bahan Rombakan",
+        "level_rank": 4,
+        "cells": 2,
+        "population": 24926,
+        "buildings": 3380
+      },
+      {
+        "level_label": "Menengah",
+        "level_rank": 3,
+        "cells": 334,
+        "population": 797436,
+        "buildings": 103739
+      },
+      {
+        "level_label": "Rendah",
+        "level_rank": 2,
+        "cells": 339,
+        "population": 3611596,
+        "buildings": 402034
+      },
+      {
+        "level_label": "Sangat Rendah",
+        "level_rank": 1,
+        "cells": 71,
+        "population": 665932,
+        "buildings": 66707
+      }
+    ],
+    "volcano_krb": [
+      {
+        "label": "GEDE (KRB 1)",
+        "cells": 9,
+        "population": 23553,
+        "buildings": 2156
+      },
+      {
+        "label": "SALAK (KRB 1)",
+        "cells": 6,
+        "population": 11049,
+        "buildings": 2157
+      },
+      {
+        "label": "SALAK (KRB 2)",
+        "cells": 5,
+        "population": 1734,
+        "buildings": 228
+      },
+      {
+        "label": "SALAK (KRB 3)",
+        "cells": 1,
+        "population": 7,
+        "buildings": 0
+      }
+    ],
+    "volcano_advisory_cells": 0,
+    "earthquake_krb": [
+      {
+        "kelas": "Kawasan Rawan Bencana Gempabumi Tinggi",
+        "level_rank": 3,
+        "cells": 54,
+        "population": 237843
+      },
+      {
+        "kelas": "Kawasan Rawan Bencana Gempabumi Menengah",
+        "level_rank": 2,
+        "cells": 754,
+        "population": 4951617
+      },
+      {
+        "kelas": "Kawasan Rawan Bencana Gempabumi Rendah",
+        "level_rank": 1,
+        "cells": 4,
+        "population": 3530
+      }
+    ],
+    "tsunami_cells": 0
+  }
 }
